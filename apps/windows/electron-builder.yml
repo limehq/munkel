@@ -22,7 +22,7 @@ win:
   # electron-updater feed (generic provider so Windows releases don't read macOS `latest`).
   publish:
     provider: generic
-    url: https://munkel.app/downloads/windows
+    url: https://github.com/limehq/munkel/releases/download/windows-latest
   # Deliberately disabled: Windows releases ship unsigned for now (limehq/munkel#235).
   # Trust reduces to feed integrity (latest.yml checksum over HTTPS), not publisher identity.
   # Re-enable once Authenticode signing is configured.
