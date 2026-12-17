@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DownloadButton } from '@/components/download-button'
 import { GithubIcon, MeerkatGlyph } from '@/components/icons'
 import { GITHUB_URL } from '@/lib/constants'
+import { platformDownloadInfo, useDetectedPlatform } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
 const NAV_LINKS = [
@@ -18,6 +19,8 @@ const NAV_LINKS = [
 
 export function Nav() {
   const posthog = usePostHog()
+  const platform = useDetectedPlatform()
+  const { otherPlatform, otherLabel, otherHref } = platformDownloadInfo(platform)
   const [floating, setFloating] = useState(false)
   const [active, setActive] = useState<string | null>(null)
 
@@ -90,9 +93,16 @@ export function Nav() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <DownloadButton location="nav" variant="nav" size="nav" className="max-[480px]:p-[0.375rem] max-[480px]:[&_span]:hidden" aria-label="Download">
+          <DownloadButton location="nav" platform={platform} variant="nav" size="nav" className="max-[480px]:p-[0.375rem] max-[480px]:[&_span]:hidden" aria-label="Download">
             <span>Download</span>
           </DownloadButton>
+          <a
+            href={otherHref}
+            className="max-[640px]:hidden rounded-full px-2.5 py-1.5 text-[length:var(--text-xs)] text-muted-foreground transition-colors hover:text-foreground whitespace-nowrap"
+            onClick={() => posthog?.capture('cta_download_clicked', { location: 'nav_alt', platform: otherPlatform })}
+          >
+            {otherLabel}
+          </a>
           <Button asChild variant="ghost" size="icon">
             <a
               href={GITHUB_URL}
