@@ -37,7 +37,9 @@ function fail(message: string, code = 1): never {
   process.exit(code)
 }
 
-const SUPPORTED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".avif", ".heic", ".heif"]
+const SUPPORTED_IMAGE_EXTENSIONS = isWindows
+  ? [".jpg", ".jpeg", ".png", ".webp", ".avif"]
+  : [".jpg", ".jpeg", ".png", ".webp", ".avif", ".heic", ".heif"]
 
 function joinMessage(parts: string[]): string {
   const text = parts.join(" ")

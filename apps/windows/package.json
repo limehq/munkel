@@ -18,7 +18,6 @@
 		"render-ico": "bun scripts/render-ico.mjs"
 	},
 	"dependencies": {
-		"@jsquash/avif": "^2.1.1",
 		"@munkel/shared-wire": "workspace:*",
 		"image-size": "^2.0.2",
 		"react": "^18.3.1",

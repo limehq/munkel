@@ -4,7 +4,6 @@
  * implementation. Swift tests consume the same file for cross-platform parity.
  */
 
-import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +17,6 @@ import {
 	MAX_IMAGES_PER_MESSAGE,
 	MAX_THUMB_BYTES,
 	MAX_THUMB_PIXELS,
-	imageCodec,
 	perThumbBudget,
 } from '../apps/windows/src/core/image-codec';
 import { MAX_AVATAR_BYTES, MAX_DECODED_PIXELS } from '../apps/windows/src/core/avatar';
@@ -28,11 +26,6 @@ const OUT = join(ROOT, 'vectors.json');
 
 /** Fixed nonce for deterministic cross-platform sealed payloads. */
 const INTEROP_NONCE = new Uint8Array(12); // twelve zero bytes
-
-const ONE_BY_ONE_PNG = Buffer.from(
-	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-	'base64',
-);
 
 const payloads = [
 	{
@@ -119,36 +112,7 @@ for (const entry of sealed) {
 	decodePayload(opened);
 }
 
-const pngBytes = new Uint8Array(ONE_BY_ONE_PNG);
-let imageFixtures: unknown[] = [];
-try {
-	const full = await imageCodec.prepareFull(pngBytes);
-	const thumb = await imageCodec.makeThumbnail(pngBytes, MAX_THUMB_BYTES);
-	if (full && thumb) {
-		const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
-		imageFixtures = [
-			{
-				id: '1x1-red-png',
-				pngBase64: ONE_BY_ONE_PNG.toString('base64'),
-				prepareFull: {
-					mime: full.mime,
-					width: full.width,
-					height: full.height,
-					maxBytes: MAX_FULL_BYTES,
-					sha256: sha256(full.data),
-				},
-				makeThumbnail: {
-					maxBytes: MAX_THUMB_BYTES,
-					sha256: sha256(thumb.data),
-				},
-			},
-		];
-	} else {
-		process.stderr.write('[generate-interop-vectors] image codec unavailable — skipping imageFixtures (run on Windows with OffscreenCanvas support)\n');
-	}
-} catch (err) {
-	process.stderr.write(`[generate-interop-vectors] image codec error — skipping imageFixtures: ${err instanceof Error ? err.message : String(err)}\n`);
-}
+const imageFixtures: unknown[] = [];
 
 const vectors = {
 	version: 1,

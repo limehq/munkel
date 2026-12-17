@@ -13,7 +13,7 @@ export interface ControlAppState {
 }
 
 const BROADCAST_ALIASES = new Set(['all', '*']);
-const SUPPORTED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'heic', 'heif']);
+const SUPPORTED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif']);
 
 function imageExtension(path: string): string {
 	const match = path.match(/\.([^.]+)$/);

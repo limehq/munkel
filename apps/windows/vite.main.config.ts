@@ -19,7 +19,7 @@ export default defineConfig({
 		outDir: 'dist',
 		emptyOutDir: false,
 		rollupOptions: {
-			external: ['electron', 'electron-updater', 'ws', 'sharp', /^@img\//, /^@jsquash\/avif/, 'image-size', /^node:/],
+			external: ['electron', 'electron-updater', 'ws', 'sharp', /^@img\//, 'image-size', /^node:/],
 		},
 		sourcemap: true,
 	},

@@ -25,7 +25,4 @@ sealed blobs and reproduces the same AVIF hashes.
 | `payloads` | Canonical JSON app payloads both sides must decode identically |
 | `sealed` | AES-256-GCM blobs sealed with a **fixed 12-byte nonce** for cross-open tests |
 | `codecConstants` | Avatar / image budget constants — drift breaks tests immediately |
-| `imageFixtures` | Shared PNG input + expected `prepareFull` / `makeThumbnail` SHA-256 on Windows |
-
-Image SHA-256 pins catch silent drift between `@jsquash/avif` and
-`ImageCodec.swift`. Refresh on macOS if the Swift encoder changes intentionally.
+| `imageFixtures` | Optional cross-encoder AVIF fixtures (empty when platform codecs differ) |

@@ -1,8 +1,10 @@
-import { afterEach, describe, it, expect, mock } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, it, expect } from 'bun:test';
+import sharp from 'sharp';
 import {
 	imageCodec,
 	isSourceSafe,
-	isCanvasDecodeAvailable,
 	MAX_FULL_BYTES,
 	MAX_FULL_PIXELS,
 	MAX_THUMB_PIXELS,
@@ -14,22 +16,11 @@ import {
 	perThumbBudget,
 } from '../image-codec';
 
-/**
- * Hand-crafted minimum-viable PNG — 4×4 RGB pixels. Used for the
- * pure-JS probe path so we can exercise `image-size` without a canvas.
- * Real PNG: 8-byte signature + IHDR + IDAT + IEND.
- *
- * `imageCodec.prepareFull` / `makeThumbnail` need `OffscreenCanvas` +
- * `createImageBitmap` (Electron renderer) and are covered by the
- * `windows-ci` follow-up branch; see Risks in the plan file.
- */
-
-// Solid-color scanlines: filter=0 + RGB per pixel.
 function makeSolidPng(width: number, height: number, r: number, g: number, b: number): Uint8Array {
 	const rowSize = 1 + width * 3;
 	const raw = new Uint8Array(rowSize * height);
 	for (let y = 0; y < height; y++) {
-		raw[y * rowSize] = 0; // filter: none
+		raw[y * rowSize] = 0;
 		for (let x = 0; x < width; x++) {
 			const off = y * rowSize + 1 + x * 3;
 			raw[off + 0] = r & 0xff;
@@ -41,8 +32,6 @@ function makeSolidPng(width: number, height: number, r: number, g: number, b: nu
 }
 
 function pngWrap(width: number, height: number, raw: Uint8Array): Uint8Array {
-	// Lazy imports so the test file doesn't fail to load in environments
-	// without node:zlib (e.g. some bundlers). Bun:test always has it.
 	const { deflateSync } = require('node:zlib') as typeof import('node:zlib');
 	const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 	const ihdr = new Uint8Array(13);
@@ -80,7 +69,6 @@ function concat(parts: Uint8Array[]): Uint8Array {
 	return out;
 }
 
-// Standard CRC-32 (polynomial 0xEDB88320).
 const CRC_TABLE: number[] = (() => {
 	const t: number[] = [];
 	for (let n = 0; n < 256; n++) {
@@ -159,126 +147,59 @@ describe('isSourceSafe', () => {
 	});
 });
 
-describe('imageCodec pipeline', () => {
-	if (isCanvasDecodeAvailable()) {
-		it.skip('prepareFull returns an AVIF within MAX_FULL_BYTES (Electron renderer only)', async () => {});
-		it.skip('makeThumbnail produces a ≤256px AVIF within the per-album budget (Electron renderer only)', async () => {});
-	} else {
-		it('prepareFull returns null when canvas decode is unavailable', async () => {
-			const png = makeSolidPng(64, 64, 0xff, 0x00, 0x00);
-			const result = await imageCodec.prepareFull(png);
-			expect(result).toBeNull();
-		});
+describe('imageCodec sharp main-process pipeline (unmocked)', () => {
+	it('encodes a real PNG asset into full AVIF and thumbnail within byte budgets', async () => {
+		const assetPng = new Uint8Array(
+			readFileSync(resolve(import.meta.dir, '../../../assets/tray-icon.png')),
+		);
+		const full = await imageCodec.prepareFull(assetPng);
+		expect(full).not.toBeNull();
+		expect(full!.mime).toBe('image/avif');
+		expect(full!.data.byteLength).toBeGreaterThan(0);
+		expect(full!.data.byteLength).toBeLessThanOrEqual(MAX_FULL_BYTES);
+		const fullMeta = await sharp(Buffer.from(full!.data)).metadata();
+		expect(fullMeta.format).toBe('heif');
+		expect(full!.width).toBe(fullMeta.width);
+		expect(full!.height).toBe(fullMeta.height);
 
-		it('makeThumbnail returns null when canvas decode is unavailable', async () => {
-			const png = makeSolidPng(64, 64, 0xff, 0x00, 0x00);
-			const result = await imageCodec.makeThumbnail(png, MAX_THUMB_BYTES);
-			expect(result).toBeNull();
-		});
-	}
-});
-
-describe('isCanvasDecodeAvailable', () => {
-	it('reflects whether OffscreenCanvas and createImageBitmap are defined', () => {
-		const expected =
-			typeof createImageBitmap === 'function' && typeof OffscreenCanvas === 'function';
-		expect(isCanvasDecodeAvailable()).toBe(expected);
-	});
-});
-
-describe('imageCodec bitmap cleanup and avifReady recovery', () => {
-	const origCreateImageBitmap = globalThis.createImageBitmap;
-	const origOffscreenCanvas = globalThis.OffscreenCanvas;
-	let encodeObserver: ((imageData: ImageData, opts: { quality: number }) => void) | undefined;
-
-	afterEach(() => {
-		globalThis.createImageBitmap = origCreateImageBitmap;
-		globalThis.OffscreenCanvas = origOffscreenCanvas;
-		encodeObserver = undefined;
+		const thumb = await imageCodec.makeThumbnail(assetPng, MAX_THUMB_BYTES);
+		expect(thumb).not.toBeNull();
+		expect(thumb!.data.byteLength).toBeGreaterThan(0);
+		expect(thumb!.data.byteLength).toBeLessThanOrEqual(MAX_THUMB_BYTES);
+		expect(thumb!.width).toBeLessThanOrEqual(MAX_THUMB_PIXELS);
+		expect(thumb!.height).toBeLessThanOrEqual(MAX_THUMB_PIXELS);
 	});
 
-	it('resets avifReady when init fails and always closes ImageBitmap in finally', async () => {
-		let initCalls = 0;
-		let closeCalls = 0;
-
-		mock.module('@jsquash/avif/encode', () => ({
-			default: async (imageData: ImageData, opts: { quality: number }) => {
-				encodeObserver?.(imageData, opts);
-				return new Uint8Array([1, 2, 3, 4]).buffer;
-			},
-			init: async () => {
-				initCalls += 1;
-				if (initCalls === 1) {
-					throw new Error('wasm init failed');
-				}
-			},
-		}));
-
-		globalThis.createImageBitmap = (async () =>
-			({
-				width: 64,
-				height: 64,
-				close: () => {
-					closeCalls += 1;
+	it('encodes a real JPEG into full AVIF and per-album thumbnail within byte budgets', async () => {
+		const jpegBytes = new Uint8Array(
+			await sharp({
+				create: {
+					width: 320,
+					height: 180,
+					channels: 3,
+					background: { r: 40, g: 120, b: 200 },
 				},
-			}) as unknown as ImageBitmap) as typeof createImageBitmap;
+			})
+				.jpeg({ quality: 90 })
+				.toBuffer(),
+		);
 
-		globalThis.OffscreenCanvas = class {
-			constructor(public width: number, public height: number) {}
-			getContext() {
-				return {
-					drawImage: () => {},
-					getImageData: () => ({
-						width: this.width,
-						height: this.height,
-						data: new Uint8ClampedArray(this.width * this.height * 4),
-					}),
-				};
-			}
-		} as unknown as typeof OffscreenCanvas;
+		const full = await imageCodec.prepareFull(jpegBytes);
+		expect(full).not.toBeNull();
+		expect(full!.mime).toBe('image/avif');
+		expect(full!.width).toBe(320);
+		expect(full!.height).toBe(180);
+		expect(full!.data.byteLength).toBeLessThanOrEqual(MAX_FULL_BYTES);
 
-		const png = makeSolidPng(64, 64, 0x11, 0x22, 0x33);
-
-		await expect(imageCodec.prepareFull(png)).rejects.toThrow('wasm init failed');
-		expect(closeCalls).toBe(1);
-
-		const prepared = await imageCodec.prepareFull(png);
-		expect(initCalls).toBe(2);
-		expect(closeCalls).toBe(2);
-		expect(prepared).not.toBeNull();
-		expect(prepared?.mime).toBe('image/avif');
+		const budget = perThumbBudget(8);
+		const thumb = await imageCodec.makeThumbnail(jpegBytes, budget);
+		expect(thumb).not.toBeNull();
+		expect(thumb!.width).toBe(256);
+		expect(thumb!.height).toBe(144);
+		expect(thumb!.data.byteLength).toBeLessThanOrEqual(budget);
 	});
 
-	it('passes 0..100 quality steps and never upscales small images', async () => {
-		const recordedQualities: number[] = [];
-		const recordedSizes: Array<{ width: number; height: number }> = [];
-
-		encodeObserver = (imageData, opts) => {
-			recordedQualities.push(opts.quality);
-			recordedSizes.push({ width: imageData.width, height: imageData.height });
-		};
-
-		globalThis.createImageBitmap = (async () =>
-			({
-				width: 64,
-				height: 32,
-				close: () => {},
-			}) as unknown as ImageBitmap) as typeof createImageBitmap;
-
-		globalThis.OffscreenCanvas = class {
-			constructor(public width: number, public height: number) {}
-			getContext() {
-				return {
-					drawImage: () => {},
-					getImageData: () => ({
-						width: this.width,
-						height: this.height,
-						data: new Uint8ClampedArray(this.width * this.height * 4),
-					}),
-				};
-			}
-		} as unknown as typeof OffscreenCanvas;
-
+	it('never upscales small images in prepareFull or makeThumbnail', async () => {
 		const smallPng = makeSolidPng(64, 32, 0x11, 0x22, 0x33);
 		const full = await imageCodec.prepareFull(smallPng);
 		expect(full).not.toBeNull();
@@ -289,48 +210,36 @@ describe('imageCodec bitmap cleanup and avifReady recovery', () => {
 		expect(thumb).not.toBeNull();
 		expect(thumb!.width).toBe(64);
 		expect(thumb!.height).toBe(32);
-
-		expect(recordedQualities).toEqual([70, 60]);
-		expect(recordedQualities.every((q) => q > 1 && q <= 100)).toBe(true);
-		expect(recordedSizes).toEqual([
-			{ width: 64, height: 32 },
-			{ width: 64, height: 32 },
-		]);
 	});
 
-	it('downscales images larger than maxPixels while preserving aspect ratio', async () => {
-		let bitmapWidth = 4096;
-		let bitmapHeight = 2048;
-		globalThis.createImageBitmap = (async () =>
-			({
-				width: bitmapWidth,
-				height: bitmapHeight,
-				close: () => {},
-			}) as unknown as ImageBitmap) as typeof createImageBitmap;
+	it('downscales oversized images while preserving aspect ratio', async () => {
+		const bigPng = new Uint8Array(
+			await sharp({
+				create: {
+					width: 3072,
+					height: 1536,
+					channels: 3,
+					background: { r: 220, g: 80, b: 30 },
+				},
+			})
+				.png()
+				.toBuffer(),
+		);
 
-		globalThis.OffscreenCanvas = class {
-			constructor(public width: number, public height: number) {}
-			getContext() {
-				return {
-					drawImage: () => {},
-					getImageData: () => ({
-						width: this.width,
-						height: this.height,
-						data: new Uint8ClampedArray(this.width * this.height * 4),
-					}),
-				};
-			}
-		} as unknown as typeof OffscreenCanvas;
-
-		const png = makeSolidPng(64, 32, 0xaa, 0xbb, 0xcc);
-		const full = await imageCodec.prepareFull(png);
+		const full = await imageCodec.prepareFull(bigPng);
 		expect(full).not.toBeNull();
 		expect(full!.width).toBe(MAX_FULL_PIXELS);
 		expect(full!.height).toBe(MAX_FULL_PIXELS / 2);
 
-		const thumb = await imageCodec.makeThumbnail(png, MAX_THUMB_BYTES);
+		const thumb = await imageCodec.makeThumbnail(bigPng, MAX_THUMB_BYTES);
 		expect(thumb).not.toBeNull();
 		expect(thumb!.width).toBe(MAX_THUMB_PIXELS);
 		expect(thumb!.height).toBe(MAX_THUMB_PIXELS / 2);
+	});
+
+	it('returns null for corrupt or undecodable bytes', async () => {
+		const garbage = new Uint8Array([0, 1, 2, 3, 4, 5]);
+		expect(await imageCodec.prepareFull(garbage)).toBeNull();
+		expect(await imageCodec.makeThumbnail(garbage, MAX_THUMB_BYTES)).toBeNull();
 	});
 });
