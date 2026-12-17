@@ -29,12 +29,20 @@ afterEach(async () => {
       const pid = Number(readFileSync(pidFile, "utf8").trim())
       if (Number.isInteger(pid) && pid > 0) {
         process.kill(pid)
+        for (let i = 0; i < 40; i++) {
+          try {
+            process.kill(pid, 0)
+            await Bun.sleep(25)
+          } catch {
+            break
+          }
+        }
       }
     } catch {
     }
   }
   for (const dir of tempDirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 50 }).catch(() => {})
   }
 })
 
@@ -742,13 +750,12 @@ test.if(process.platform === "win32")(
         `import { createControlServer } from ${JSON.stringify(transportPath)}`,
         `import { writeControlPipeName } from ${JSON.stringify(controlPath)}`,
         `writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))`,
-        "let server",
-        `server = await createControlServer(${JSON.stringify(pipePath)}, async () => {`,
-        "  setImmediate(() => { void server.close().then(() => process.exit(0)) })",
+        "const keepAlive = setInterval(() => {}, 1000)",
+        `await createControlServer(${JSON.stringify(pipePath)}, async () => {`,
         "  return { ok: true, groups: [{ code: 'green-room-7', connected: true, members: ['Sam'] }] }",
         "})",
         `writeControlPipeName(${JSON.stringify(pipePath)})`,
-        "setTimeout(() => process.exit(0), 10000).unref()",
+        "void keepAlive",
       ].join("\n"),
     )
 
