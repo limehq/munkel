@@ -10,9 +10,10 @@ goal we have partially met. Where a surface falls short today, we say so and
 track the work rather than overclaim. Accessibility items live alongside other
 planned work in [ROADMAP.md](../ROADMAP.md).
 
-The two surfaces a user interacts with directly are the **website**
-(`munkel.app`) and the **macOS app**. The relay and CLI have no graphical UI;
-the CLI's accessibility is the accessibility of the user's terminal.
+The three graphical surfaces a user interacts with directly are the **website**
+(`munkel.app`), the **macOS app**, and the **Windows app**. The relay and CLI
+have no graphical UI; the CLI's accessibility is the accessibility of the user's
+terminal.
 
 ## Website (munkel.app)
 
@@ -112,6 +113,45 @@ What exists today:
 - We have not completed a full VoiceOver walkthrough of every state, so VoiceOver
   support should be considered partial.
 
+## Windows app
+
+Source: `apps/windows/src/renderer` (Electron + React + TypeScript). The three
+UI surfaces are the **tray menu** (`MenuWindow`), the **notch widget**
+(`NotchWidget` + `ImagePreviewOverlay`), and the **quick-send palette**
+(`PaletteWindow`).
+
+What exists today:
+
+- **ARIA roles & keyboard patterns.** The menu recipient picker
+  (`RecipientChipRow`) and **Preferred display** picker use WAI-ARIA
+  `role="radiogroup"` / `role="radio"` with roving `tabIndex` and arrow-key
+  navigation. `LeaveConfirmationDialog` uses `role="dialog"`, `aria-modal="true"`,
+  `aria-labelledby`, `Escape` dismissal, and a `Tab`/`Shift+Tab` focus trap.
+  Error banners use `role="alert"` (`relay-error-banner`), and inline reply
+  confirmations use `role="status"` with `aria-live="polite"`.
+- **Labels on icon-only controls.** Copy, reply, expand/collapse, dismiss, and
+  thumbnail copy buttons provide `aria-label` (and `aria-expanded` on history
+  expand buttons). Native tooltips are omitted inside the notch and palette to
+  preserve macOS capture-exclusion precautions.
+- **Keyboard shortcuts & `Escape` dismissal.** Rebindable global palette hotkey
+  (default `Ctrl+Shift+M`), `Escape` closes Quick-Look/click-lightbox image
+  previews, reply fields, compose view, and dialogs.
+- **`prefers-reduced-motion`.** `TickerText` checks
+  `matchMedia('(prefers-reduced-motion: reduce)')` to replace scrolling with
+  static truncation, and `global.css` disables notch, ring, and spinner
+  animations under `@media (prefers-reduced-motion: reduce)`.
+- **Always-dark high-contrast theme.** `:root { color-scheme: dark; }` keeps
+  surfaces dark across Windows Light/Dark personalization modes.
+
+**Honest current status / known gaps (tracked):**
+
+- **No formal screen-reader walkthrough (NVDA / Narrator).** ARIA semantics are
+  verified in unit tests and code review, not yet via a live Narrator/NVDA pass.
+- **DPI & font scaling.** Windows display scaling (`100%` / `125%` / `150%`) is
+  handled via Electron's `workArea` and ±1px resize tolerance, while Electron's
+  zoom/text-scale settings are not separately audited across all fixed-width
+  (`280px` / `320px`) containers.
+
 ## Project spaces
 
 The places where people read about, discuss, and contribute to Munkel use
@@ -137,6 +177,9 @@ know about:
   exhaustively measured.
 - macOS app: no Dynamic Type scaling; incomplete VoiceOver labels (especially in
   the notch); system "Reduce Motion" not yet honoured for notch animations.
+- Windows app: no live NVDA/Narrator screen-reader pass yet; fixed-width
+  containers (`280px` notch / `320px` menu) not audited against extreme OS text
+  scaling beyond standard DPI factors.
 
 These are tracked in [ROADMAP.md](../ROADMAP.md).
 

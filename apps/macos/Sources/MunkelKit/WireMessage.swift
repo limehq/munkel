@@ -1,7 +1,7 @@
 import Foundation
 
 /// Client → server frames, per the wire protocol spec
-/// (apps/server/src/protocol.ts).
+/// (packages/shared-wire/PROTOCOL.md).
 public enum ClientMessage: Sendable, Equatable {
     case send(payload: String, to: String?)
     case ping
@@ -26,7 +26,7 @@ extension ClientMessage: Encodable {
 }
 
 /// Server → client frames, per the wire protocol spec
-/// (apps/server/src/protocol.ts).
+/// (packages/shared-wire/PROTOCOL.md).
 public enum ServerMessage: Sendable, Equatable {
     case welcome(members: [String])
     case peerJoined(memberId: String)

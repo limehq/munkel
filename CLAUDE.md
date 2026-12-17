@@ -73,7 +73,7 @@ Single tests:
 
 ## Cross-cutting invariants (span multiple files — keep them in sync)
 
-- **Wire protocol**: `apps/server/src/protocol.ts` is authoritative. Swift mirrors
+- **Wire protocol**: `packages/shared-wire/PROTOCOL.md` (`packages/shared-wire/src/protocol.ts`) is authoritative. Swift mirrors
   it in `MunkelKit/WireMessage.swift`; the TS reference sender is
   `apps/server/scripts/dev-send.ts`. Change one → change all three.
 - **Crypto interop**: group/key derivation (HKDF-SHA256) and AES-256-GCM seal/open
@@ -97,6 +97,14 @@ Single tests:
   R2 (`munkel-blobs`, ~66 s TTL + per-minute cron sweep); the relay frame carries
   only a small inline AVIF thumbnail plus an `r2Key` pointer. Relay payload cap is
   48 KiB of base64 ciphertext.
+- **Tests wait on events, never on deadlines**. A test waiting for real I/O
+  awaits the event itself (`wss.once('connection')`, `socket.on('message')`) — never
+  a poll loop against a wall-clock budget. A test exercising a genuine debounce or
+  interval in production code drives the injected clock from
+  `apps/windows/src/test-support/fake-timers.ts`. No third variant, no
+  `setTimeout` sleeps, and no fake timers around a real socket — that clock is real.
+  Anything holding a resource (a session, a server) is released in `afterEach`, not
+  at the end of the test body, which a killed test never reaches.
 
 ## Deploy
 

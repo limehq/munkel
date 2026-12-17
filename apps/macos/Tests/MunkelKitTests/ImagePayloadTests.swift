@@ -102,7 +102,7 @@ struct BlobClientURLTests {
 
 @Suite("AppPayload album budgets & relay cap")
 struct AppPayloadAlbumTests {
-    /// The relay's MAX_PAYLOAD_CHARS (apps/server/src/protocol.ts) — no shared
+    /// The relay's MAX_PAYLOAD_CHARS (packages/shared-wire/src/wire-constants.ts) — no shared
     /// Swift constant exists, so it's pinned here.
     private let maxPayloadChars = 48 * 1024
     private let messageKey = GroupKey(code: "blue-table-42").messageKey

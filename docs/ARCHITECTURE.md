@@ -13,39 +13,39 @@ files that are authoritative for each claim, rather than restating the code.
 ## System overview
 
 ```
-                                  ┌────────────────────────────────────┐
-                                  │             Cloudflare (limehq)             │
-                                  │                                             │
-  ┌──────────────────────┐  WSS  │  ┌──────────────────────────────────────┐ │
-  │  macOS app (Munkel)   │◄─────►│  │  Worker  munkel-relay                  │ │
-  │                       │  /ws  │  │  (Hono router)  relay.munkel.app       │ │
-  │  ┌────────────────┐   │       │  │                                        │ │
-  │  │   MunkelKit    │   │       │  │   GET /ws?group&member   ─┐            │ │
-  │  │  GroupKey      │   │       │  │   /blob/:group/:key       │            │ │
-  │  │  MessageCrypto │   │       │  │   /health                 │            │ │
-  │  │  RelayClient   │   │       │  │                           ▼            │ │
-  │  │  BlobClient    │   │  HTTPS│  │   ┌──────────────────────────────┐ │ │
-  │  │  AppPayload    │◄──┼──────►│  │   │  Durable Object  GroupRoom       │ │ │
-  │  │  GitHubDevice… │   │ /blob │  │   │  one per channel:                 │ │ │
-  │  └────────────────┘   │       │  │   │  idFromName(groupId)             │ │ │
-  │                       │       │  │   │  WebSocket Hibernation, NO storage│ │ │
-  │  MenuBarExtra UI      │       │  │   └────────────────────────────────┘ │ │
-  │  NotchPanel (notch)   │       │  └──────────────────────────────────────┘ │
-  │  ControlServer (sock) │       │                                             │
-  └──────────┬──────────┘       │  ┌──────────────┐    ┌────────────────────┐ │
-             │ Unix domain socket│  │ R2  munkel-  │    │  Worker  munkel    │ │
-             │ (control.sock)    │  │ blobs        │    │  (TanStack Start)  │ │
-  ┌──────────┴───────────┐       │  │ opaque       │    │  munkel.app        │ │
-  │  munkel CLI           │       │  │ ciphertext,  │    └────────────────────┘ │
-  │  (Bun / TypeScript)   │       │  │ ~66 s TTL,   │                           │
-  │  thin send-only client│       │  │ per-min cron │                           │
-  └──────────────────────┘       │  └──────────────┘                           │
-                                  └────────────────────────────────────┘
+                                   ┌────────────────────────────────────────────┐
+                                   │             Cloudflare (limehq)            │
+                                   │                                            │
+  ┌───────────────────────┐  WSS   │  ┌───────────────────────────────────────┐ │
+  │  macOS app (Munkel)   │◄──────►│  │  Worker  munkel-relay                 │ │
+  │  (Swift / MunkelKit)  │  /ws   │  │  (Hono router)  relay.munkel.app      │ │
+  │  ControlServer (sock) │        │  │                                       │ │
+  └──────────┬────────────┘        │  │   GET /ws?group&member   ─┐           │ │
+             │ Unix socket         │  │   /blob/:group/:key       │           │ │
+             │ (control.sock)      │  │   /health                 │           │ │
+             ▼                     │  │                           ▼           │ │
+  ┌───────────────────────┐        │  │   ┌───────────────────────────────┐   │ │
+  │  munkel CLI           │        │  │   │  Durable Object  GroupRoom    │   │ │
+  │  (Bun / TypeScript)   │        │  │   │  one per channel:             │   │ │
+  │  thin send-only client│        │  │   │  idFromName(groupId)          │   │ │
+  └──────────▲────────────┘        │  │   │  WebSocket Hibernation,       │   │ │
+             │ Named pipe          │  │   │  NO message storage           │   │ │
+             │ (control.pipe)      │  │   └───────────────────────────────┘   │ │
+  ┌──────────┴────────────┐  WSS   │  └───────────────────────────────────────┘ │
+  │  Windows app (Munkel) │◄──────►│                                            │
+  │  (Electron /          │  HTTPS │  ┌──────────────┐    ┌───────────────────┐ │
+  │   @munkel/shared-wire)│◄──────►│  │ R2  munkel-  │    │  Worker  munkel   │ │
+  │  ControlServer (pipe) │  /blob │  │ blobs        │    │  (TanStack Start) │ │
+  └───────────────────────┘        │  │ opaque       │    │  munkel.app       │ │
+                                   │  │ ciphertext,  │    └───────────────────┘ │
+                                   │  │ ~66 s TTL    │                          │
+                                   │  └──────────────┘                          │
+                                   └────────────────────────────────────────────┘
 ```
 
 Solid arrows are network or IPC links. The relay and R2 see only ciphertext and
 derived identifiers; the human-readable channel code and message plaintext never
-leave the macOS app.
+leave the desktop clients (macOS or Windows).
 
 ## Components
 
@@ -132,7 +132,7 @@ Durable Object per channel:
   cap (32) and the idle/stale timeout (120 s). **No Durable Object storage is
   used for messages** — only a `setAlarm` to reap stale connections — so
   messages are ephemeral by construction.
-- [`protocol.ts`](../apps/server/src/protocol.ts) — the authoritative wire
+- [`protocol.ts`](../packages/shared-wire/src/protocol.ts) — the authoritative wire
   protocol v1 (see below).
 - [`blob.ts`](../apps/server/src/blob.ts) — the R2 image-blob routes and the
   TTL sweep.
@@ -167,12 +167,206 @@ client runs in memory-only mode (no cookies, no `localStorage`, no `identify()`,
 no session recording, autocapture, or web vitals) and honours DNT/GPC. This is
 the landing site only — it stays isolated from the relay, R2, and all keys.
 
+## Windows app (`apps/windows`)
+
+The Windows client is an Electron app. It speaks the same wire protocol and uses
+the same crypto as the macOS app, but it links the shared TypeScript code in
+[`packages/shared-wire`](../packages/shared-wire) instead of the Swift
+`MunkelKit` library. The trust model is unchanged: keys are derived on-device,
+payloads are sealed in the main process, and the relay sees the same ciphertext
+and derived identifiers. Packaging is declared in
+[`apps/windows/package.json`](../apps/windows/package.json). The renderer
+↔ main contract is documented in
+[`apps/windows/docs/ipc-contract.md`](../apps/windows/docs/ipc-contract.md), and
+the UI spec is in [`apps/windows/docs/ui-spec.md`](../apps/windows/docs/ui-spec.md).
+
+### Processes
+
+- **Main process** — [`main.ts`](../apps/windows/src/main/main.ts) creates the
+  menu, notch, and palette windows, the tray icon
+  ([`tray.ts`](../apps/windows/src/main/tray.ts)), the palette hotkey
+  ([`palette-hotkey.ts`](../apps/windows/src/main/palette-hotkey.ts)), the update
+  service ([`update-service.ts`](../apps/windows/src/main/update-service.ts)),
+  and the control server. It holds the single `AppState`.
+- **Session layer** — [`session-store.ts`](../apps/windows/src/main/session-store.ts)
+  (`AppState`) keeps one [`GroupSession`](../apps/windows/src/main/group-session.ts)
+  per joined channel, serializing `joinCircle`, `leaveCircle`, and `setRelayUrl`
+  via per-channel `withCircleLock` mutex queues and validating relay URLs (`wss:`
+  in packaged builds, loopback `ws:` in dev). A session seals and opens payloads
+  and holds one [`RelayClient`](../apps/windows/src/main/relay-client.ts) (a
+  reconnecting WebSocket client enforcing a 64 KiB inbound frame cap and 60 s
+  pong deadline).
+- **Preload & Window Lockdown** — [`preload.ts`](../apps/windows/src/main/preload.ts)
+  exposes a typed allowlist as `window.electronAPI`; renderers never receive
+  `ipcRenderer`. [`window-security.ts`](../apps/windows/src/main/window-security.ts)
+  locks down all three `BrowserWindow`s with `setWindowOpenHandler` deny and
+  `will-navigate` origin/file-path checks.
+- **Renderer** — a React app routed by URL hash in
+  [`App.tsx`](../apps/windows/src/renderer/App.tsx): `#/menu`, `#/notch`, and
+  `#/palette`. Shared state lives in
+  [`app-store.tsx`](../apps/windows/src/renderer/store/app-store.tsx).
+- **Control server** — [`control-handlers.ts`](../apps/windows/src/main/control-handlers.ts)
+  answers the `munkel` CLI over a randomized per-launch named pipe (Windows) or
+  POSIX `.sock` (unlinked on `before-quit`), sharing `resolveCircleAndRecipient`
+  across text and `munkel image` sends. `main.ts` generates the name with
+  `generatePipeName` and writes it to `control.pipe` via `writeControlPipeName`
+  ([`control.ts`](../packages/shared-wire/src/control.ts)); `readControlPipeName`
+  fails closed (`null` when missing, no fallback to `buildPipeName`), and
+  [`transport.ts`](../packages/shared-wire/src/transport.ts) enforces a 64 KiB
+  line cap and `probeControlPipe` readiness check.
+
+### IPC boundary
+
+- Channel names are defined once in
+  [`ipc-channels.ts`](../apps/windows/src/shared/ipc-channels.ts). Every invoke
+  and push channel, its window-scoped sender guard (`isMenuSender`,
+  `isNotchSender`, `isImagePasteSender`, `isAppWindowSender`, `isPaletteSender`),
+  and its payload are listed in
+  [`ipc-contract.md`](../apps/windows/docs/ipc-contract.md).
+- `notchWindow` cannot invoke `select-images`, `send-images`,
+  `save-clipboard-image`, `discard-clipboard-image`, or any channel/settings
+  mutation. `open-external-url` validates `http:`/`https:` URLs in the main
+  process before calling `shell.openExternal`.
+- Raw `messageKey` values and the GitHub access token never cross IPC (see the
+  security notes in the IPC contract).
+
+### Notch lifecycle & Multi-Monitor
+
+- Notch and palette positioning use `display.workArea` (`x`, `y`, `width`, `height`)
+  on the user's **Preferred Display** (default primary display) and update live
+  on `display-added`, `display-removed`, and `display-metrics-changed`
+  ([`notch-window.ts`](../apps/windows/src/main/notch-window.ts),
+  [`palette-window.ts`](../apps/windows/src/main/palette-window.ts)).
+- An incoming or non-silent own message reaches the notch through
+  `showNotchMessage` in [`main.ts`](../apps/windows/src/main/main.ts), which
+  updates and shows the notch window and pushes `notch-message` to it. Silent
+  messages (DND/Away, CLI sends, inline notch replies, or GUI sends when
+  `showOwnNotchMessages === false`) append to history without calling `showNotch`.
+- Messages are flagged `silent` while the local user is not Online (Do Not
+  Disturb or Away). A silent incoming message skips the full phase: the renderer
+  goes straight to `peek` and retracts after 30 s
+  ([`useNotchLifecycle.ts`](../apps/windows/src/renderer/lib/useNotchLifecycle.ts)).
+- Otherwise the display phase comes from local receive time in
+  [`notch-phase.ts`](../apps/windows/src/renderer/lib/notch-phase.ts): full for
+  5 s, peek until 35 s, then retracted (displaying `.notch-unread-dot` until
+  hovered or replied to).
+- History is kept in renderer memory by
+  [`useNotchLifecycle.ts`](../apps/windows/src/renderer/lib/useNotchLifecycle.ts).
+  Entries older than 60 s (`NOTCH_HISTORY_MS`, measured from `receivedAt`) are
+  pruned by [`prune-notch-history.ts`](../apps/windows/src/renderer/lib/prune-notch-history.ts).
+- Ordering is newest-first by `(min(sentAt, receivedAt), receivedAt)` in
+  [`notch-order.ts`](../apps/windows/src/renderer/lib/notch-order.ts).
+- Reply draft & links: while a reply is open, incoming `notch-message` and
+  `notch-update` events preserve both the draft and the manual 🔒/🌐 toggle
+  (`replyingToRef.current`). Both [`TickerText.tsx`](../apps/windows/src/renderer/components/TickerText.tsx)
+  and history rows linkify `http://`/`https://` URLs via
+  [`url-tokens.ts`](../apps/windows/src/renderer/lib/url-tokens.ts) and open
+  them via `open-external-url` without triggering inline reply or drag-selection clicks.
+- Images: thumbnails render as AVIF (`data:image/avif`) while
+  `fetch-full-image` + [`full-image-cache.ts`](../apps/windows/src/renderer/lib/full-image-cache.ts)
+  cache `{ data, mime }` for both hover Quick-Look (`ImagePreviewOverlay`) and
+  click lightbox, supporting animated `image/gif` playback and PNG clipboard copy.
+
+### Palette and last target
+
+- The palette is shown through `showPalette`
+  ([`palette-window.ts`](../apps/windows/src/main/palette-window.ts)), which
+  pushes `palette-show` so the renderer resets search and re-resolves the
+  pre-selected recipient; `hidePalette` pushes `palette-hide` so `PaletteWindow`
+  runs `clearCompose()`.
+- Each navigation calls `rememberRecipient` in
+  [`PaletteWindow.tsx`](../apps/windows/src/renderer/components/PaletteWindow.tsx),
+  which invokes `set-last-palette-target`. The target is saved even without a
+  send. The "Everyone" row is stored as `member: null`.
+- The start index comes from
+  [`resolve-palette-start-index.ts`](../apps/windows/src/renderer/lib/resolve-palette-start-index.ts):
+  exact channel and member match first, then the first row of the same channel,
+  then index 0.
+- Storage: `lastPaletteChannel` and `lastPaletteMember` in `state.json`
+  ([`identity-store.ts`](../apps/windows/src/main/identity-store.ts)).
+
+### Own messages
+
+All own sends route through `GroupSession.sendChat` / `GroupSession.sendImages`
+([`group-session.ts`](../apps/windows/src/main/group-session.ts)) tagged with
+`SendSource` (`'gui' | 'notch-reply' | 'cli'`):
+
+- **GUI sends (Menu & Quick-Send Palette):** By default (`"Show sent messages in
+  notch"` = `true`, persisted as `showOwnNotchMessages` in `IdentityStore`),
+  both broadcasts and direct messages (`Me → <counterpart>`) wake the notch
+  and appear on the podium (`!entry.isOwn || !entry.silent`) when no reply or
+  `"Sent to …"` confirmation is active. Unchecking the toggle in Settings
+  switches GUI sends to silent history append.
+- **CLI (`'cli'`) and inline notch replies (`'notch-reply'`):** Always set
+  `silent: true`, appending to 60 s history without waking the notch, stealing
+  the podium, or cancelling the `"Sent to …"` confirmation chip.
+- **Replying to own DM:** `resolveNotchRecipient` resolves the DM's
+  `recipientMemberId` as the reply counterpart so `↩` targets the recipient
+  rather than self.
+
+### Persistence
+
+- Main-process state is one JSON file, `state.json` (`version: 4`), in
+  `%APPDATA%\munkel` (the userData path is pinned in [`main.ts`](../apps/windows/src/main/main.ts)).
+  [`identity-store.ts`](../apps/windows/src/main/identity-store.ts) reads and
+  writes it atomically (`state.json.<pid>.tmp` → `renameSync`), sweeps stale
+  `.tmp` files on startup, and backs up unreadable files to `state.json.corrupt`
+  (or timestamped `state.json.corrupt-<timestamp>` if a backup already exists).
+  It holds `memberId`, `displayName`, `avatar`, `githubLogin`, `presenceStatus`,
+  `localSaltEnc` (or `localSalt` fallback), `circles`, and user preferences
+  (`launchAtLogin`, `autoUpdateCheck`, `paletteHotkey`, `allowInScreenshots`,
+  `showOwnNotchMessages`, `preferredDisplayId`, `lastPaletteChannel`,
+  `lastPaletteMember`).
+- Windows generates 4-word+2-digit channel codes (`w1-w2-w3-w4-NN`, ≥ 48 bits
+  via `crypto.getRandomValues`, join-compatible with macOS `word-word-NN` codes).
+  Channel codes (`circles[].codeEnc`) and `localSalt` (`localSaltEnc`) are
+  encrypted at rest with Electron `safeStorage` (DPAPI, current Windows user)
+  when available — falling back to plaintext `code` / `localSalt` with a logged
+  warning (`[identity] encryption unavailable`) if `safeStorage` is unavailable
+  or fails — and indexed by a locally salted `codeTag = HMAC-SHA256(localSalt,
+  normalizeCircleCode(code))` so even undecryptable `retained` entries can be
+  deduplicated or removed without storing `groupId` on disk.
+- Message text and notch history are not written to disk.
+- Documented exception: clipboard images pasted in the palette or menu are written
+  as plaintext PNG temp files into a private per-instance directory
+  (`munkel-clipboard-dir-XXXXXX` under the system temp directory, `mkdtemp`;
+  [`clipboard-image-save.ts`](../apps/windows/src/main/clipboard-image-save.ts)).
+  `ClipboardTempDir.reset(expectedDir)` prevents concurrent `ENOENT` races and
+  `session-handlers.ts` tracks created directories via `clipboardTempDir.dirs()`.
+  Files are deleted immediately on attachment removal (`discard-clipboard-image`),
+  after a successful send, at `will-quit`, or by the 1-hour startup sweep.
+
+### Relay and crypto
+
+- Protocol, normalization, sealing, payload encoding, control, and transport
+  code live in [`packages/shared-wire`](../packages/shared-wire). The Windows
+  [`core/index.ts`](../apps/windows/src/core/index.ts) re-exports them and adds
+  avatar, image codec, and blob helpers
+  ([`blob-upload.ts`](../apps/windows/src/core/blob-upload.ts),
+  [`blob-download.ts`](../apps/windows/src/core/blob-download.ts)).
+- `GroupSession` seals with the message key and checks the sealed size before
+  sending (`assertPayloadFits`).
+- The default relay is `wss://relay.munkel.app`. It can be overridden with
+  `MUNKEL_RELAY_URL` and per circle through `relayUrl`
+  ([`session-store.ts`](../apps/windows/src/main/session-store.ts)).
+- Swift–TypeScript interop is tested in
+  [`swift-interop.test.ts`](../apps/windows/src/core/__tests__/swift-interop.test.ts).
+
+### Capture exclusion and presence
+
+- Menu, notch, and palette windows share one content-protection setting, applied
+  through [`content-protection.ts`](../apps/windows/src/main/content-protection.ts).
+  Windows has no `.readOnly` equivalent of the macOS DEBUG path, as the IPC
+  contract notes.
+- Away is set after 5 minutes without input, polled every 30 s
+  ([`presence-monitor.ts`](../apps/windows/src/main/presence-monitor.ts)).
+
 ## Identity, keys, and groups
 
 There are no accounts. Everything derives on-device from the human-readable
 channel code, which never leaves the client. Derivation is pinned identically in
 Swift ([`GroupKey.swift`](../apps/macos/Sources/MunkelKit/GroupKey.swift)) and
-documented in [`protocol.ts`](../apps/server/src/protocol.ts):
+documented in [`protocol.ts`](../packages/shared-wire/src/protocol.ts):
 
 1. **Normalize** the code: Unicode NFC, trim, lowercase.
 2. **`groupId`** = `hex(HKDF-SHA256(ikm = utf8(code), salt = "munkel-v1",
@@ -215,10 +409,12 @@ AVIF thumbnail plus an `r2Key` pointer per image (see
 [`GroupSession.sendImages`](../apps/macos/Sources/MunkelApp/GroupSession.swift)
 and [`blob.ts`](../apps/server/src/blob.ts)).
 
-The sender also surfaces its own message locally: `AppModel.send` shows it in
+On macOS the sender also surfaces its own message locally: `AppModel.send` shows it in
 the sender's own notch, with the lock for a direct message (`to` set), so you
 see what you sent. The relay still never echoes (point 4), this is a purely
-local render.
+local render. On Windows GUI sends (Menu/Palette) likewise surface locally by
+default (`showOwnNotchMessages: true`), while CLI and inline notch replies append
+silently to history; see [Own messages](#own-messages).
 
 ### Receiving a message
 
@@ -246,7 +442,7 @@ member simply never receives a message.
 ## Wire protocol v1
 
 The protocol is specified where it is enforced:
-[`apps/server/src/protocol.ts`](../apps/server/src/protocol.ts) is the
+[`packages/shared-wire/src/protocol.ts`](../packages/shared-wire/src/protocol.ts) is the
 **authoritative source**. Swift mirrors it in
 [`WireMessage.swift`](../apps/macos/Sources/MunkelKit/WireMessage.swift); the
 TypeScript reference sender is
@@ -421,6 +617,7 @@ process.
 - [`README.md`](../README.md) — overview, install, components.
 - [`SECURITY.md`](../SECURITY.md) — security model and vulnerability reporting.
 - [`PRIVACY.md`](../PRIVACY.md) — what data exists and for how long.
-- [`docs/ACCESSIBILITY.md`](ACCESSIBILITY.md) — accessibility of the macOS UI.
+- [`docs/ACCESSIBILITY.md`](ACCESSIBILITY.md) — accessibility of the website, macOS app, and Windows app.
 - [`docs/INTERNATIONALIZATION.md`](INTERNATIONALIZATION.md) — i18n status.
+- [`docs/adr/`](adr/) — Architecture Decision Records (`0001`–`0005`).
 - [`RELEASING.md`](../RELEASING.md) — release and deploy process.

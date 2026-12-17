@@ -1,9 +1,8 @@
 import { Hono } from 'hono';
-import { GROUP_ID_REGEX } from './protocol';
+import { GROUP_ID_REGEX } from '@munkel/shared-wire/protocol';
+import { BLOB_KEY_REGEX, MAX_BLOB_BYTES } from '@munkel/shared-wire/wire-constants';
 import { createLogger } from './lib/logger';
 
-export const BLOB_KEY_REGEX = /^[A-Za-z0-9_-]{16,128}$/;
-export const MAX_BLOB_BYTES = 3 * 1024 * 1024;
 export const NOTCH_SURVIVAL_MS = 60 * 1000;
 export const BLOB_TTL_MS = Math.round(NOTCH_SURVIVAL_MS * 1.1);
 
@@ -15,6 +14,41 @@ const log = createLogger('blob');
 
 function objectKey(group: string, key: string): string {
   return `${group}/${key}`;
+}
+
+async function readStreamWithCap(
+  stream: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<{ ok: true; bytes: Uint8Array } | { ok: false }> {
+  if (!stream) {
+    return { ok: true, bytes: new Uint8Array(0) };
+  }
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          return { ok: false };
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, bytes };
 }
 
 export function registerBlobRoutes<E extends BlobEnv>(app: Hono<{ Bindings: E }>): void {
@@ -33,18 +67,18 @@ export function registerBlobRoutes<E extends BlobEnv>(app: Hono<{ Bindings: E }>
       return c.text('Payload too large', 413);
     }
 
-    const body = await c.req.arrayBuffer();
-    if (body.byteLength === 0) {
-      return c.text('Empty body', 400);
-    }
-    if (body.byteLength > MAX_BLOB_BYTES) {
+    const read = await readStreamWithCap(c.req.raw.body, MAX_BLOB_BYTES);
+    if (!read.ok) {
       return c.text('Payload too large', 413);
     }
+    if (read.bytes.byteLength === 0) {
+      return c.text('Empty body', 400);
+    }
 
-    await c.env.BLOBS.put(objectKey(group, key), body, {
+    await c.env.BLOBS.put(objectKey(group, key), read.bytes, {
       customMetadata: { uploadedAt: String(Date.now()) },
     });
-    log.info('blob_put', { group, bytes: body.byteLength });
+    log.info('blob_put', { group, bytes: read.bytes.byteLength });
     return c.body(null, 204);
   });
 
