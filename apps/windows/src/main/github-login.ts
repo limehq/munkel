@@ -74,7 +74,7 @@ export class GitHubLoginService {
 			const grant = await auth.requestDeviceCode();
 			this.ensureCurrentGeneration(generation);
 
-			clipboard.writeText(grant.userCode);
+			void clipboard.writeText(grant.userCode).catch(() => undefined);
 			if (!isAllowedGitHubVerificationUrl(grant.verificationURI)) {
 				throw new GitHubAuthErrorResponse('malformed');
 			}

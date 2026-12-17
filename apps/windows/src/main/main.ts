@@ -329,7 +329,25 @@ app.whenReady().then(async () => {
 		ipcMain,
 		app,
 		dialog,
-		clipboard,
+		clipboard: {
+			readImage: async () => {
+				try {
+					const items = await clipboard.read();
+					for (const item of items) {
+						const imgType = item.types.find((t) => t.startsWith('image/'));
+						if (!imgType) continue;
+						const blob = await item.getType(imgType);
+						if (blob instanceof Blob) {
+							const img = nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer()));
+							if (!img.isEmpty()) return img;
+						}
+					}
+				} catch {
+					// Fall through to empty NativeImage if clipboard read fails.
+				}
+				return nativeImage.createEmpty();
+			},
+		},
 	});
 
 	updateService = initUpdateService(pushUpdateState, { isDev, autoCheckEnabled: persisted.autoUpdateCheck });

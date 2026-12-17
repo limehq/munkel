@@ -102,7 +102,7 @@ export class GroupSession {
 	isConnected = false;
 
 	private readonly messageKey: CryptoKey;
-	private identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus };
+	private identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus; effectiveStatus?: PresenceStatus };
 	private readonly callbacks: GroupSessionCallbacks;
 	private readonly relayUrl: string;
 	private readonly memberId: string;
@@ -115,7 +115,7 @@ export class GroupSession {
 		code: string,
 		relayUrl: string,
 		memberId: string,
-		identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus },
+		identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus; effectiveStatus?: PresenceStatus },
 		callbacks: GroupSessionCallbacks,
 	): Promise<GroupSession> {
 		const normalized = normalizeCircleCode(code);
@@ -129,7 +129,7 @@ export class GroupSession {
 		relayUrl: string,
 		memberId: string,
 		messageKey: CryptoKey,
-		identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus },
+		identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus; effectiveStatus?: PresenceStatus },
 		callbacks: GroupSessionCallbacks,
 	) {
 		this.code = code;
@@ -151,7 +151,7 @@ export class GroupSession {
 		this.relayClient.disconnect();
 	}
 
-	updateIdentity(identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus }): void {
+	updateIdentity(identity: { displayName: string; avatar?: string; presenceStatus: PresenceStatus; effectiveStatus?: PresenceStatus }): void {
 		this.identity = identity;
 	}
 

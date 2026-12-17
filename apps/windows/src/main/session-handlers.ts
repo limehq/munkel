@@ -99,7 +99,7 @@ export interface SessionHandlerOptions {
 		showOpenDialog: (options: OpenDialogOptions) => Promise<OpenDialogReturnValue>;
 	};
 	clipboard: {
-		readImage: () => NativeImage;
+		readImage: () => NativeImage | Promise<NativeImage>;
 	};
 }
 
@@ -264,7 +264,7 @@ export function registerSessionHandlers(
 			console.warn('[munkel] rejected save-clipboard-image from unauthorized sender');
 			return null;
 		}
-		const tempPath = await saveClipboardImageToTemp(clipboardImpl.readImage(), {
+		const tempPath = await saveClipboardImageToTemp(await clipboardImpl.readImage(), {
 			ensureDir: clipboardTempDir.ensure,
 			resetDir: clipboardTempDir.reset,
 			join: path.join,
