@@ -258,15 +258,21 @@ export class AppState {
 	}
 
 	setPresenceStatus(status: PresenceStatus): void {
-		if (this.identity.presenceStatus === status) return;
+		if (this.identity.presenceStatus === status && this.identity.effectiveStatus === status) return;
 		this.identityStore.patch({ presenceStatus: status });
-		this.identity = { ...this.identity, presenceStatus: status };
+		this.identity = { ...this.identity, presenceStatus: status, effectiveStatus: status };
+		for (const session of this.sessions.values()) {
+			session.updateIdentity(this.identity);
+		}
 		this.broadcast();
 	}
 
 	setLocalPresenceStatus(status: PresenceStatus): void {
 		if (this.identity.effectiveStatus === status) return;
 		this.identity = { ...this.identity, effectiveStatus: status };
+		for (const session of this.sessions.values()) {
+			session.updateIdentity(this.identity);
+		}
 		this.broadcast();
 	}
 

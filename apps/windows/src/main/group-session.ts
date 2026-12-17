@@ -235,7 +235,13 @@ export class GroupSession {
 	}
 
 	async sendProfile(to?: string): Promise<SendResult> {
-		return this.sendPayload(encodeProfile(this.identity.displayName, { avatar: this.identity.avatar, status: this.identity.presenceStatus }), to);
+		return this.sendPayload(
+			encodeProfile(this.identity.displayName, {
+				avatar: this.identity.avatar,
+				status: this.identity.effectiveStatus ?? this.identity.presenceStatus,
+			}),
+			to,
+		);
 	}
 
 	async broadcastPresence(status: PresenceStatus): Promise<SendResult> {
