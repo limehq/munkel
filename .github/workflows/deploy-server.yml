@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/server/**"
+      - "packages/shared-wire/**"
       - "package.json"
       - "bun.lock"
       - "turbo.json"
