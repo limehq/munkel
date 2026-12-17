@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
 
+import { spawn } from "node:child_process"
+import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, join, resolve as resolvePath } from "node:path"
 import { getControlPipePath, readControlPipeName, type ControlGroupInfo, type ControlRequest, type ControlResponse } from "@munkel/shared-wire/control"
@@ -211,6 +213,9 @@ async function openAndSend(req: ControlRequest): Promise<ControlResponse | null>
       return await sendOverPipe(currentPipe, req)
     } catch (err) {
       if (err instanceof Error && err.message === "timeout") throw err
+      if (err instanceof SyntaxError || (err instanceof Error && err.cause instanceof SyntaxError)) {
+        throw err
+      }
       return null
     }
   }
@@ -224,8 +229,38 @@ async function openAndSend(req: ControlRequest): Promise<ControlResponse | null>
   }
 }
 
+function resolveWindowsExe(): string {
+  const explicitExe = process.env.MUNKEL_EXE?.trim()
+  if (explicitExe) return explicitExe
+  const localAppData = process.env.LOCALAPPDATA?.trim()
+  if (localAppData) {
+    const installed = join(localAppData, "Programs", "Munkel", "Munkel.exe")
+    if (existsSync(installed)) return installed
+  }
+  return "Munkel.exe"
+}
+
 async function launchApp(): Promise<void> {
   const override = process.env.MUNKEL_LAUNCH_CMD
+  if (!override && isWindows) {
+    const exe = resolveWindowsExe()
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(exe, [], { detached: true, stdio: "ignore" })
+        child.once("spawn", () => {
+          child.unref()
+          resolve()
+        })
+        child.once("error", reject)
+      })
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err)
+      fail(
+        `couldn't start the Munkel app${detail ? ` (${detail})` : ""} — install it from the Munkel release page or set MUNKEL_EXE`,
+      )
+    }
+    return
+  }
   let command: string[]
   if (override) {
     if (isWindows) {
@@ -233,9 +268,6 @@ async function launchApp(): Promise<void> {
     } else {
       command = ["sh", "-c", override]
     }
-  } else if (isWindows) {
-    const exe = process.env.MUNKEL_EXE ?? "munkel.exe"
-    command = [exe]
   } else {
     const bundleId = devMode ? "dev.uq.munkel.debug" : "dev.uq.munkel"
     command = ["open", "-g", "-b", bundleId]

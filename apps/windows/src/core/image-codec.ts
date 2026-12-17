@@ -14,8 +14,8 @@ export const MAX_IMAGES_PER_MESSAGE = 8;
 export const MAX_SOURCE_BYTES = 32 * 1024 * 1024;
 export const MAX_DECODE_PIXELS = 64 * 1024 * 1024;
 
-const FULL_QUALITY_STEPS = [0.7, 0.5, 0.35];
-const THUMB_QUALITY_STEPS = [0.6, 0.45, 0.3];
+const FULL_QUALITY_STEPS = [70, 50, 35];
+const THUMB_QUALITY_STEPS = [60, 45, 30];
 
 const FULL_PIXELS_STEPS = (max: number) =>
 	[max, (max * 3) >> 2, max >> 1].filter((n) => n > 0);
@@ -31,10 +31,8 @@ async function ensureAvifReady(): Promise<void> {
 	if (!avifReady) {
 		avifReady = (async () => {
 			const encodeMod = await import('@jsquash/avif/encode');
-			const decodeMod = await import('@jsquash/avif/decode');
 			encodeAvifInit = encodeMod.default;
 			await encodeMod.init();
-			await decodeMod.init();
 		})().catch((err) => {
 			avifReady = null;
 			throw err;
@@ -84,9 +82,8 @@ async function drawInto(
 	maxPixels: number,
 ): Promise<ImageData | null> {
 	if (!isCanvasDecodeAvailable()) return null;
-	const ratio = bitmap.width >= bitmap.height
-		? maxPixels / bitmap.width
-		: maxPixels / bitmap.height;
+	const longest = Math.max(bitmap.width, bitmap.height);
+	const ratio = longest <= maxPixels ? 1 : maxPixels / longest;
 	const w = Math.max(1, Math.round(bitmap.width * ratio));
 	const h = Math.max(1, Math.round(bitmap.height * ratio));
 	try {

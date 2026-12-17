@@ -169,7 +169,10 @@ export function decodePayload(json: string): AppPayload {
     if (!Array.isArray(parsed.items)) {
       throw new PayloadError('image items must be an array');
     }
-    assertString(parsed.caption, 'caption');
+    if (parsed.caption !== undefined && parsed.caption !== null && typeof parsed.caption !== 'string') {
+      throw new PayloadError('Expected caption to be a string');
+    }
+    const caption = typeof parsed.caption === 'string' ? parsed.caption : '';
     assertString(parsed.sentAt, 'sentAt');
     if (Number.isNaN(Date.parse(parsed.sentAt))) {
       throw new PayloadError('sentAt must be a valid ISO-8601 timestamp');
@@ -206,7 +209,7 @@ export function decodePayload(json: string): AppPayload {
         thumb: raw.thumb as string,
       };
     });
-    return { kind: 'image', items, caption: parsed.caption, sentAt: parsed.sentAt };
+    return { kind: 'image', items, caption, sentAt: parsed.sentAt };
   }
 
   throw new PayloadError(`Unknown payload kind: ${parsed.kind}`);

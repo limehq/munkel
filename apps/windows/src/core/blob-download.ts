@@ -1,3 +1,4 @@
+import { GROUP_ID_REGEX } from '@munkel/shared-wire/protocol';
 import { BLOB_KEY_REGEX, MAX_BLOB_BYTES } from '@munkel/shared-wire/wire-constants';
 import { blobBaseUrl } from './blob-upload.js';
 
@@ -27,11 +28,17 @@ export async function downloadBlob<T = unknown>(
 	if (!groupId || !r2Key) {
 		return { ok: false, error: 'Missing groupId or r2Key' };
 	}
+	if (!GROUP_ID_REGEX.test(groupId)) {
+		return { ok: false, error: 'Invalid groupId' };
+	}
 	if (!BLOB_KEY_REGEX.test(r2Key)) {
 		return { ok: false, error: 'Invalid r2Key' };
 	}
 	if (!Number.isFinite(maxBytes) || maxBytes <= 0) {
 		return { ok: false, error: 'Invalid maxBytes' };
+	}
+	if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+		return { ok: false, error: 'Invalid timeoutMs' };
 	}
 
 	const url = `${blobBaseUrl(relayUrl)}blob/${groupId}/${r2Key}`;
@@ -75,9 +82,41 @@ export async function downloadBlob<T = unknown>(
 			};
 		}
 
-		let buf: ArrayBuffer;
+		let bytes: Uint8Array;
 		try {
-			buf = await res.arrayBuffer();
+			if (res.body) {
+				const reader = res.body.getReader();
+				const chunks: Uint8Array[] = [];
+				let totalBytes = 0;
+				try {
+					while (true) {
+						const { done, value } = await reader.read();
+						if (done) break;
+						totalBytes += value.byteLength;
+						if (totalBytes > maxBytes) {
+							controller.abort();
+							await reader.cancel().catch(() => {});
+							return {
+								ok: false,
+								status: res.status,
+								error: `Blob too large (${totalBytes} bytes; max ${maxBytes})`,
+							};
+						}
+						chunks.push(value);
+					}
+				} finally {
+					reader.releaseLock();
+				}
+				bytes = new Uint8Array(totalBytes);
+				let offset = 0;
+				for (const chunk of chunks) {
+					bytes.set(chunk, offset);
+					offset += chunk.byteLength;
+				}
+			} else {
+				const buf = await res.arrayBuffer();
+				bytes = new Uint8Array(buf);
+			}
 		} catch (err) {
 			if (controller.signal.aborted) {
 				return { ok: false, status: res.status, error: 'Blob download timed out' };
@@ -89,18 +128,18 @@ export async function downloadBlob<T = unknown>(
 			};
 		}
 
-		if (buf.byteLength === 0) {
+		if (bytes.byteLength === 0) {
 			return { ok: false, status: res.status, error: 'Empty blob body' };
 		}
-		if (buf.byteLength > maxBytes) {
+		if (bytes.byteLength > maxBytes) {
 			return {
 				ok: false,
 				status: res.status,
-				error: `Blob too large (${buf.byteLength} bytes; max ${maxBytes})`,
+				error: `Blob too large (${bytes.byteLength} bytes; max ${maxBytes})`,
 			};
 		}
 
-		return { ok: true, status: res.status, body: new Uint8Array(buf) };
+		return { ok: true, status: res.status, body: bytes };
 	}
 
 	try {

@@ -189,10 +189,12 @@ describe('isCanvasDecodeAvailable', () => {
 describe('imageCodec bitmap cleanup and avifReady recovery', () => {
 	const origCreateImageBitmap = globalThis.createImageBitmap;
 	const origOffscreenCanvas = globalThis.OffscreenCanvas;
+	let encodeObserver: ((imageData: ImageData, opts: { quality: number }) => void) | undefined;
 
 	afterEach(() => {
 		globalThis.createImageBitmap = origCreateImageBitmap;
 		globalThis.OffscreenCanvas = origOffscreenCanvas;
+		encodeObserver = undefined;
 	});
 
 	it('resets avifReady when init fails and always closes ImageBitmap in finally', async () => {
@@ -200,16 +202,16 @@ describe('imageCodec bitmap cleanup and avifReady recovery', () => {
 		let closeCalls = 0;
 
 		mock.module('@jsquash/avif/encode', () => ({
-			default: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+			default: async (imageData: ImageData, opts: { quality: number }) => {
+				encodeObserver?.(imageData, opts);
+				return new Uint8Array([1, 2, 3, 4]).buffer;
+			},
 			init: async () => {
 				initCalls += 1;
 				if (initCalls === 1) {
 					throw new Error('wasm init failed');
 				}
 			},
-		}));
-		mock.module('@jsquash/avif/decode', () => ({
-			init: async () => {},
 		}));
 
 		globalThis.createImageBitmap = (async () =>
@@ -245,5 +247,90 @@ describe('imageCodec bitmap cleanup and avifReady recovery', () => {
 		expect(closeCalls).toBe(2);
 		expect(prepared).not.toBeNull();
 		expect(prepared?.mime).toBe('image/avif');
+	});
+
+	it('passes 0..100 quality steps and never upscales small images', async () => {
+		const recordedQualities: number[] = [];
+		const recordedSizes: Array<{ width: number; height: number }> = [];
+
+		encodeObserver = (imageData, opts) => {
+			recordedQualities.push(opts.quality);
+			recordedSizes.push({ width: imageData.width, height: imageData.height });
+		};
+
+		globalThis.createImageBitmap = (async () =>
+			({
+				width: 64,
+				height: 32,
+				close: () => {},
+			}) as unknown as ImageBitmap) as typeof createImageBitmap;
+
+		globalThis.OffscreenCanvas = class {
+			constructor(public width: number, public height: number) {}
+			getContext() {
+				return {
+					drawImage: () => {},
+					getImageData: () => ({
+						width: this.width,
+						height: this.height,
+						data: new Uint8ClampedArray(this.width * this.height * 4),
+					}),
+				};
+			}
+		} as unknown as typeof OffscreenCanvas;
+
+		const smallPng = makeSolidPng(64, 32, 0x11, 0x22, 0x33);
+		const full = await imageCodec.prepareFull(smallPng);
+		expect(full).not.toBeNull();
+		expect(full!.width).toBe(64);
+		expect(full!.height).toBe(32);
+
+		const thumb = await imageCodec.makeThumbnail(smallPng, MAX_THUMB_BYTES);
+		expect(thumb).not.toBeNull();
+		expect(thumb!.width).toBe(64);
+		expect(thumb!.height).toBe(32);
+
+		expect(recordedQualities).toEqual([70, 60]);
+		expect(recordedQualities.every((q) => q > 1 && q <= 100)).toBe(true);
+		expect(recordedSizes).toEqual([
+			{ width: 64, height: 32 },
+			{ width: 64, height: 32 },
+		]);
+	});
+
+	it('downscales images larger than maxPixels while preserving aspect ratio', async () => {
+		let bitmapWidth = 4096;
+		let bitmapHeight = 2048;
+		globalThis.createImageBitmap = (async () =>
+			({
+				width: bitmapWidth,
+				height: bitmapHeight,
+				close: () => {},
+			}) as unknown as ImageBitmap) as typeof createImageBitmap;
+
+		globalThis.OffscreenCanvas = class {
+			constructor(public width: number, public height: number) {}
+			getContext() {
+				return {
+					drawImage: () => {},
+					getImageData: () => ({
+						width: this.width,
+						height: this.height,
+						data: new Uint8ClampedArray(this.width * this.height * 4),
+					}),
+				};
+			}
+		} as unknown as typeof OffscreenCanvas;
+
+		const png = makeSolidPng(64, 32, 0xaa, 0xbb, 0xcc);
+		const full = await imageCodec.prepareFull(png);
+		expect(full).not.toBeNull();
+		expect(full!.width).toBe(MAX_FULL_PIXELS);
+		expect(full!.height).toBe(MAX_FULL_PIXELS / 2);
+
+		const thumb = await imageCodec.makeThumbnail(png, MAX_THUMB_BYTES);
+		expect(thumb).not.toBeNull();
+		expect(thumb!.width).toBe(MAX_THUMB_PIXELS);
+		expect(thumb!.height).toBe(MAX_THUMB_PIXELS / 2);
 	});
 });

@@ -1,3 +1,4 @@
+import { GROUP_ID_REGEX } from '@munkel/shared-wire/protocol';
 import { BLOB_KEY_REGEX, MAX_BLOB_BYTES } from '@munkel/shared-wire/wire-constants';
 
 export function blobBaseUrl(relayUrl: string): string {
@@ -42,6 +43,9 @@ export async function uploadBlob(
 ): Promise<UploadResult> {
 	if (!groupId || !r2Key) {
 		return { ok: false, error: 'Missing groupId or r2Key' };
+	}
+	if (!GROUP_ID_REGEX.test(groupId)) {
+		return { ok: false, error: 'Invalid groupId' };
 	}
 	if (!BLOB_KEY_REGEX.test(r2Key)) {
 		return { ok: false, error: 'Invalid r2Key' };
