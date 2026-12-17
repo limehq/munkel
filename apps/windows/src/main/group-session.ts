@@ -22,6 +22,7 @@ import { getCircleColor } from '../shared/group-color';
 import { memberLabel } from '../shared/member-label';
 import { normalizeSafeImageMime, type SafeImageMime } from '../shared/image-mime';
 import { clampMessageText } from '@munkel/shared-wire/message-limits';
+import { sanitizeForLog } from './logger';
 import { BLOB_KEY_REGEX } from '@munkel/shared-wire/wire-constants';
 import type { CircleState, IncomingImage, Member, NotchMessage, PresenceStatus, SendSource } from '../shared/types';
 import type { ChatPayload, ClientMessage, PresencePayload, ProfilePayload, ServerMessage } from '../core';
@@ -535,7 +536,7 @@ export class GroupSession {
 			}
 
 			case 'error': {
-				console.error('[group-session] relay error:', frame.code, frame.message);
+				console.error('[group-session] relay error:', sanitizeForLog(frame.code), sanitizeForLog(frame.message));
 				break;
 			}
 

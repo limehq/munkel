@@ -64,6 +64,7 @@ export function createPaletteWindow(
 				preload: path.join(__dirname, 'preload.cjs'),
 				contextIsolation: true,
 				nodeIntegration: false,
+				sandbox: true,
 			},
 		},
 		deps,
@@ -91,13 +92,17 @@ export function showPalette(win: BrowserWindow | null): void {
 	clearPendingPaletteHide();
 	win.show();
 	win.focus();
-	win.webContents.send(PUSH_CHANNELS.PALETTE_SHOW);
+	if (!win.webContents.isDestroyed?.()) {
+		win.webContents.send(PUSH_CHANNELS.PALETTE_SHOW);
+	}
 }
 
 export function hidePalette(win: BrowserWindow | null): void {
 	if (!win || win.isDestroyed()) return;
 	clearPendingPaletteHide();
-	win.webContents.send(PUSH_CHANNELS.PALETTE_HIDE);
+	if (!win.webContents.isDestroyed?.()) {
+		win.webContents.send(PUSH_CHANNELS.PALETTE_HIDE);
+	}
 	pendingPaletteHide = setTimeout(() => {
 		pendingPaletteHide = null;
 		if (!win.isDestroyed()) win.hide();

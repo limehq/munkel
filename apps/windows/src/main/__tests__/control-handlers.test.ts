@@ -629,4 +629,43 @@ describe('control-handlers', () => {
 		const response = await call(fakeState({}), { action: 'whatever' });
 		expect(response).toEqual({ ok: false, error: 'Unknown action "whatever"' });
 	});
+
+	it('rejects UNC, device, and relative imagePaths before calling sendImages', async () => {
+		let sendImagesCalled = false;
+		const state = fakeState({
+			circles: [circle('blue-table-42', [{ memberId: 'a1', displayName: 'Alice' }])],
+			sendImages: async () => {
+				sendImagesCalled = true;
+				return { ok: true };
+			},
+		});
+
+		for (const badPath of [
+			'\\\\evil.example\\share\\pic.png',
+			'//evil.example/share/pic.png',
+			'\\\\.\\pipe\\pic.png',
+			'\\\\?\\C:\\pic.png',
+			'relative.png',
+		]) {
+			const response = await call(state, {
+				action: 'send',
+				group: 'blue-table-42',
+				to: 'Alice',
+				imagePaths: [badPath],
+			});
+			expect(response.ok).toBe(false);
+			expect(response.error).toContain('Invalid image path');
+		}
+		expect(sendImagesCalled).toBe(false);
+	});
+
+	it('rejects malformed non-string ControlRequest fields at runtime', async () => {
+		const state = fakeState({ circles: [circle('blue-table-42')] });
+		expect((await call(state, { action: 'send', group: 123 as never, text: 'hi' })).ok).toBe(false);
+		expect((await call(state, { action: 'send', group: 'blue-table-42', to: 123 as never, text: 'hi' })).ok).toBe(false);
+		expect((await call(state, { action: 'send', group: 'blue-table-42', text: 123 as never })).ok).toBe(false);
+		expect(
+			(await call(state, { action: 'send', group: 'blue-table-42', imagePaths: [123] as never })).ok,
+		).toBe(false);
+	});
 });

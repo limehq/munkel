@@ -189,6 +189,7 @@ export function createNotchWindow(
 				preload: path.join(__dirname, 'preload.cjs'),
 				contextIsolation: true,
 				nodeIntegration: false,
+				sandbox: true,
 			},
 		},
 		deps,
@@ -209,16 +210,20 @@ export function createNotchWindow(
 }
 
 export function showNotch(win: BrowserWindow | null): void {
-	if (!win) return;
+	if (!win || win.isDestroyed?.()) return;
 	clearPendingHide();
 	win.showInactive();
-	win.webContents.send(PUSH_CHANNELS.NOTCH_SHOW);
+	if (!win.webContents.isDestroyed?.()) {
+		win.webContents.send(PUSH_CHANNELS.NOTCH_SHOW);
+	}
 }
 
 export function requestNotchHide(win: BrowserWindow | null): void {
-	if (!win) return;
+	if (!win || win.isDestroyed?.()) return;
 	unfocusNotchAfterReply(win);
-	win.webContents.send(PUSH_CHANNELS.NOTCH_HIDE);
+	if (!win.webContents.isDestroyed?.()) {
+		win.webContents.send(PUSH_CHANNELS.NOTCH_HIDE);
+	}
 	clearPendingHide();
 	pendingHide = setTimeout(() => {
 		pendingHide = null;
@@ -227,6 +232,6 @@ export function requestNotchHide(win: BrowserWindow | null): void {
 }
 
 export function updateNotch(win: BrowserWindow | null, data: NotchMessage): void {
-	if (!win) return;
+	if (!win || win.isDestroyed?.() || win.webContents.isDestroyed?.()) return;
 	win.webContents.send(PUSH_CHANNELS.NOTCH_UPDATE, data);
 }

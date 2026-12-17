@@ -166,11 +166,20 @@ function togglePalette() {
 	}
 }
 
+function safeWebContents(win: BrowserWindow | null) {
+	if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return null;
+	return win.webContents;
+}
+
+function sendToWindow(win: BrowserWindow | null, channel: string, ...args: unknown[]): void {
+	safeWebContents(win)?.send(channel, ...args);
+}
+
 function broadcastState(update: ReturnType<AppState['getState']>): void {
 	broadcastStateUpdate(update, {
-		menu: menuWindow?.webContents ?? null,
-		palette: paletteWindow?.webContents ?? null,
-		notch: notchWindow?.webContents ?? null,
+		menu: safeWebContents(menuWindow),
+		palette: safeWebContents(paletteWindow),
+		notch: safeWebContents(notchWindow),
 	});
 }
 
@@ -179,7 +188,7 @@ const notchDispatchDeps: NotchDispatchDeps = {
 	whenWindowReady,
 	updateNotch,
 	showNotch,
-	sendNotchMessage: (win, data) => win.webContents.send(PUSH_CHANNELS.NOTCH_MESSAGE, data),
+	sendNotchMessage: (win, data) => sendToWindow(win, PUSH_CHANNELS.NOTCH_MESSAGE, data),
 };
 
 function dispatchNotchMessage(message: NotchMessage, opts?: { silent?: boolean }): void {
@@ -187,19 +196,19 @@ function dispatchNotchMessage(message: NotchMessage, opts?: { silent?: boolean }
 }
 
 function relayError(message: string): void {
-	menuWindow?.webContents.send(PUSH_CHANNELS.RELAY_ERROR, message);
-	paletteWindow?.webContents.send(PUSH_CHANNELS.RELAY_ERROR, message);
+	sendToWindow(menuWindow, PUSH_CHANNELS.RELAY_ERROR, message);
+	sendToWindow(paletteWindow, PUSH_CHANNELS.RELAY_ERROR, message);
 }
 
 function pushGitHubLoginState(state: import('../shared/types').GitHubLoginState): void {
 	githubLoginActive = isGitHubLoginActive(state.phase);
-	menuWindow?.webContents.send(PUSH_CHANNELS.GITHUB_LOGIN_STATE, state);
+	sendToWindow(menuWindow, PUSH_CHANNELS.GITHUB_LOGIN_STATE, state);
 }
 
 function pushUpdateState(state: UpdateState): void {
 	setTrayUpdateBadge(tray, state.phase, trayDeps);
-	menuWindow?.webContents.send(PUSH_CHANNELS.UPDATE_STATE, state);
-	paletteWindow?.webContents.send(PUSH_CHANNELS.UPDATE_STATE, state);
+	sendToWindow(menuWindow, PUSH_CHANNELS.UPDATE_STATE, state);
+	sendToWindow(paletteWindow, PUSH_CHANNELS.UPDATE_STATE, state);
 }
 
 app.whenReady().then(async () => {
@@ -242,7 +251,7 @@ app.whenReady().then(async () => {
 	startupMark('window.menu');
 
 	hoverCopyController = createHoverCopyController(
-		() => notchWindow?.webContents.send(PUSH_CHANNELS.NOTCH_COPY_HOVERED),
+		() => sendToWindow(notchWindow, PUSH_CHANNELS.NOTCH_COPY_HOVERED),
 		globalShortcut,
 		{
 			canArm: () => !!notchWindow?.isVisible() && getNotchInteractive(),

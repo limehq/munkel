@@ -642,4 +642,22 @@ describe('UpdateService error handling', () => {
 		expect(states.at(-1)?.error).toBe('Update check failed.');
 		expect(states.at(-1)?.error).not.toContain('secret');
 	});
+
+	it('does not send IPC when an in-flight checkForUpdates rejects after dispose()', async () => {
+		let rejectCheck!: (err: Error) => void;
+		const updater = new MockAppUpdater();
+		updater.checkForUpdates = () =>
+			new Promise((_resolve, reject) => {
+				rejectCheck = reject;
+			});
+		const { send, states } = createSend();
+		const service = trackService(send, { autoUpdater: updater as never, isDev: false });
+
+		service.dispose();
+		rejectCheck(new Error('late network failure'));
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(states).toHaveLength(0);
+	});
 });

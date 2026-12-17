@@ -150,6 +150,7 @@ function createHarness(options?: { clipboardImage?: NativeImage }) {
 
 	return {
 		calls,
+		handlers,
 		menuSender,
 		paletteSender,
 		notchSender,
@@ -226,10 +227,10 @@ describe('session-handlers sender guards & validation', () => {
 
 		expect(await h.invoke(IPC_CHANNELS.DISCARD_CLIPBOARD_IMAGE, h.menuSender, 123)).toBe(false);
 		expect(await h.invoke(IPC_CHANNELS.DISCARD_CLIPBOARD_IMAGE, h.paletteSender, '/tmp/unowned.png')).toBe(false);
-		expect(await h.invoke(IPC_CHANNELS.SEND_IMAGES, h.menuSender, 'blue-table-42', ['a.png'], 'hi')).toEqual({
+		expect(await h.invoke(IPC_CHANNELS.SEND_IMAGES, h.menuSender, 'blue-table-42', ['C:/tmp/a.png'], 'hi')).toEqual({
 			ok: true,
 		});
-		expect(await h.invoke(IPC_CHANNELS.SEND_IMAGES, h.paletteSender, 'blue-table-42', ['b.png'], 'yo')).toEqual({
+		expect(await h.invoke(IPC_CHANNELS.SEND_IMAGES, h.paletteSender, 'blue-table-42', ['C:/tmp/b.png'], 'yo')).toEqual({
 			ok: true,
 		});
 		expect(h.calls.sendImages).toHaveLength(2);
@@ -321,5 +322,53 @@ describe('session-handlers sender guards & validation', () => {
 			await h.invoke(IPC_CHANNELS.SET_PRESENCE_STATUS, h.menuSender, goodStatus);
 		}
 		expect(h.calls.chooseStatus).toEqual(['online', 'dnd', 'away']);
+	});
+
+	it('rejects UNC, device, and relative image paths and non-string arguments on SEND_IMAGES / SEND_CHAT / FETCH_FULL_IMAGE', async () => {
+		const h = createHarness();
+
+		for (const badPath of [
+			'\\\\evil.example\\share\\a.png',
+			'//evil.example/share/a.png',
+			'\\\\.\\pipe\\a.png',
+			'relative.png',
+		]) {
+			expect(await h.invoke(IPC_CHANNELS.SEND_IMAGES, h.menuSender, 'blue-table-42', [badPath], 'hi')).toEqual({
+				ok: false,
+				error: 'Invalid image path',
+			});
+		}
+		expect(await h.invoke(IPC_CHANNELS.SEND_IMAGES, h.menuSender, 123, ['C:/tmp/a.png'], 'hi')).toEqual({
+			ok: false,
+			error: 'Invalid arguments',
+		});
+		expect(await h.invoke(IPC_CHANNELS.SEND_CHAT, h.menuSender, 'blue-table-42', 123)).toEqual({
+			ok: false,
+			error: 'Invalid arguments',
+		});
+		expect(await h.invoke(IPC_CHANNELS.FETCH_FULL_IMAGE, h.menuSender, 'blue-table-42', 123)).toEqual({
+			ok: false,
+			error: 'Invalid arguments',
+		});
+		expect(h.calls.sendImages).toHaveLength(0);
+		expect(h.calls.sendChat).toHaveLength(0);
+		expect(h.calls.fetchFullImage).toHaveLength(0);
+	});
+
+	it('rejects IPC calls from subframes (senderFrame !== sender.mainFrame)', async () => {
+		const h = createHarness();
+		const mainFrame = { routingId: 1 };
+		const subFrame = { routingId: 2 };
+		(h.menuSender as unknown as { mainFrame: unknown }).mainFrame = mainFrame;
+
+		const handler = h.handlers.get(IPC_CHANNELS.SEND_CHAT);
+		expect(handler).toBeDefined();
+		const result = await handler!(
+			{ sender: h.menuSender, senderFrame: subFrame } as unknown as IpcMainInvokeEvent,
+			'blue-table-42',
+			'from-iframe',
+		);
+		expect(result).toEqual({ ok: false, error: 'Not allowed from this window' });
+		expect(h.calls.sendChat).toHaveLength(0);
 	});
 });

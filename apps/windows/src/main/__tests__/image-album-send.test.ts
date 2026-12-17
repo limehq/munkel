@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:te
 import * as core from '../../core';
 import { MAX_SOURCE_BYTES } from '../../core';
 import { fileTooLargeReason } from '../../shared/send-result';
-import { prepareImageAlbum, READ_CONCURRENCY, ReadLimiter } from '../image-album-send';
+import { isSafeLocalImagePath, prepareImageAlbum, READ_CONCURRENCY, ReadLimiter } from '../image-album-send';
 
 const installedStubs: Array<{ mockRestore(): void }> = [];
 
@@ -146,15 +146,15 @@ describe('prepareImageAlbum', () => {
 		}));
 
 		const { items, skipped, fullImages } = await prepareImageAlbum(
-			['first.png', 'skip.png', 'third.png'],
+			['C:/album/first.png', 'C:/album/skip.png', 'C:/album/third.png'],
 			await testMessageKey(),
 			'ws://relay.invalid/ws',
 			'group-id',
 			{ stat, readFile },
 		);
 
-		expect(skipped.map((s) => s.path)).toEqual(['skip.png']);
-		expect(readFile.mock.calls.map((call) => call[0])).toEqual(['first.png', 'third.png']);
+		expect(skipped.map((s) => s.path)).toEqual(['C:/album/skip.png']);
+		expect(readFile.mock.calls.map((call) => call[0])).toEqual(['C:/album/first.png', 'C:/album/third.png']);
 		expect(items).toHaveLength(2);
 		expect(fullImages.size).toBe(2);
 		expect(fullImages.get(items[0]!.r2Key)).toEqual(new Uint8Array(8));
@@ -196,7 +196,7 @@ describe('prepareImageAlbum', () => {
 		}));
 
 		const albumPromise = prepareImageAlbum(
-			['one.png', 'two.png', 'three.png'],
+			['C:/album/one.png', 'C:/album/two.png', 'C:/album/three.png'],
 			await testMessageKey(),
 			'ws://relay.invalid/ws',
 			'group-id',
@@ -208,5 +208,46 @@ describe('prepareImageAlbum', () => {
 		await Promise.resolve();
 		await Promise.resolve();
 		expect(maxActive).toBeLessThanOrEqual(READ_CONCURRENCY);
+	});
+
+	it('rejects UNC, Windows device, and relative paths without calling stat or readFile', async () => {
+		const stat = mock(async () => {
+			throw new Error('stat must not be called for unsafe paths');
+		});
+		const readFile = mock(async () => {
+			throw new Error('readFile must not be called for unsafe paths');
+		});
+
+		const unsafePaths = [
+			'\\\\attacker.example\\share\\evil.png',
+			'//attacker.example/share/evil.png',
+			'/\\attacker.example\\share\\evil.png',
+			'\\\\.\\pipe\\evil',
+			'\\\\?\\C:\\evil.png',
+			'relative/path.png',
+			'a.png',
+			'C:drive-relative.png',
+			'\\rooted-without-drive.png',
+		];
+
+		for (const p of unsafePaths) {
+			expect(isSafeLocalImagePath(p)).toBe(false);
+		}
+		expect(isSafeLocalImagePath('C:\\Users\\alice\\photo.png')).toBe(true);
+		expect(isSafeLocalImagePath('C:/Users/alice/photo.png')).toBe(true);
+		expect(isSafeLocalImagePath('/tmp/photo.png')).toBe(true);
+
+		const { items, skipped } = await prepareImageAlbum(
+			unsafePaths,
+			await testMessageKey(),
+			'ws://relay.invalid/ws',
+			'group-id',
+			{ stat, readFile },
+		);
+
+		expect(items).toHaveLength(0);
+		expect(skipped).toHaveLength(unsafePaths.length);
+		expect(stat).not.toHaveBeenCalled();
+		expect(readFile).not.toHaveBeenCalled();
 	});
 });
