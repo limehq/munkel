@@ -93,6 +93,7 @@ export function TickerText({ text, className, onFinished }: TickerTextProps) {
 		e.preventDefault();
 		e.stopPropagation();
 		const down = linkPointerDownRef.current;
+		linkPointerDownRef.current = null;
 		const movedPx = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0;
 		const selection = typeof window !== 'undefined' ? window.getSelection?.() : null;
 		const hasSelection = !!selection && selection.toString().length > 0;

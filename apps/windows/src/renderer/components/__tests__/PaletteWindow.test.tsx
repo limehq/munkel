@@ -702,4 +702,55 @@ describe('PaletteWindow M3 parity and hardening', () => {
 		expect(discardSpy).toHaveBeenCalledWith('C:\\temp\\clear-1.png');
 		expect(discardSpy).toHaveBeenCalledWith('C:\\temp\\clear-2.png');
 	});
+
+	it('prevents default caret jump on ArrowDown/ArrowUp and discards in-flight paste after clearCompose', async () => {
+		let resolvePaste: ((path: string | null) => void) | undefined;
+		electronApi.saveClipboardImage = () =>
+			new Promise<string | null>((resolve) => {
+				resolvePaste = resolve;
+			});
+		const discardSpy = spyOn(electronApi, 'discardClipboardImage');
+		const view = await renderPalette();
+
+		let downPrevented = false;
+		await act(async () => {
+			view.root.findByProps({ className: 'frosted-field' }).props.onKeyDown({
+				key: 'ArrowDown',
+				preventDefault: () => {
+					downPrevented = true;
+				},
+			});
+		});
+		expect(downPrevented).toBe(true);
+
+		let upPrevented = false;
+		await act(async () => {
+			view.root.findByProps({ className: 'frosted-field' }).props.onKeyDown({
+				key: 'ArrowUp',
+				preventDefault: () => {
+					upPrevented = true;
+				},
+			});
+		});
+		expect(upPrevented).toBe(true);
+
+		await act(async () => {
+			view.root.findByProps({ className: 'recipient-row selected' }).props.onClick();
+		});
+		await act(async () => {
+			void view.root.findByProps({ className: 'frosted-field' }).props.onPaste({
+				clipboardData: { types: ['image/png'], getData: () => '' },
+				currentTarget: { selectionStart: 0, selectionEnd: 0 },
+				preventDefault: () => {},
+			});
+		});
+		await act(async () => {
+			view.root.findByProps({ title: 'Back' }).props.onClick();
+		});
+		await act(async () => {
+			resolvePaste?.('C:\\temp\\late-paste.png');
+			await Promise.resolve();
+		});
+		expect(discardSpy).toHaveBeenCalledWith('C:\\temp\\late-paste.png');
+	});
 });

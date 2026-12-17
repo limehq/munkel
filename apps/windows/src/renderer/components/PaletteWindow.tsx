@@ -35,6 +35,8 @@ export default function PaletteWindow() {
 	const [remembered, setRemembered] = useState<LastPaletteTarget | null>(null);
 	const [openToken, setOpenToken] = useState(0);
 	const selectionPendingRef = useRef(true);
+	const composeEpochRef = useRef(0);
+	const selectedRowRef = useRef<HTMLDivElement | null>(null);
 
 	useEffect(() => {
 		imagePathsRef.current = imagePaths;
@@ -79,6 +81,7 @@ export default function PaletteWindow() {
 	const safeSelectedIndex = filtered.length === 0 ? -1 : Math.min(selectedIndex, filtered.length - 1);
 
 	function clearCompose() {
+		composeEpochRef.current += 1;
 		for (const imgPath of imagePathsRef.current) {
 			void window.electronAPI.discardClipboardImage(imgPath);
 		}
@@ -111,6 +114,11 @@ export default function PaletteWindow() {
 		setSelectedIndex(resolvePaletteStartIndex(recipients, remembered));
 	}, [openToken, remembered, recipients]);
 
+	useEffect(() => {
+		if (target || safeSelectedIndex < 0) return;
+		selectedRowRef.current?.scrollIntoView?.({ block: 'nearest' });
+	}, [target, safeSelectedIndex]);
+
 	function rememberRecipient(r: Recipient) {
 		selectionPendingRef.current = false;
 		const next: LastPaletteTarget = { channel: r.circleCode, member: r.isEveryone ? null : (r.memberId ?? null) };
@@ -133,8 +141,10 @@ export default function PaletteWindow() {
 		}
 
 		if (e.key === 'ArrowDown') {
+			e.preventDefault();
 			moveSelection(Math.min(safeSelectedIndex + 1, Math.max(filtered.length - 1, 0)));
 		} else if (e.key === 'ArrowUp') {
+			e.preventDefault();
 			moveSelection(Math.max(safeSelectedIndex - 1, 0));
 		} else if (e.key === 'Enter') {
 			const selected = filtered[safeSelectedIndex];
@@ -166,9 +176,14 @@ export default function PaletteWindow() {
 		const fallbackText = e.clipboardData?.getData('text/plain') ?? '';
 		const selStart = e.currentTarget?.selectionStart ?? null;
 		const selEnd = e.currentTarget?.selectionEnd ?? selStart;
+		const epoch = composeEpochRef.current;
 		e.preventDefault();
 		const path = await pasteClipboardImage();
 		if (path) {
+			if (composeEpochRef.current !== epoch) {
+				void window.electronAPI.discardClipboardImage(path);
+				return;
+			}
 			setImagePaths((prev) => [...prev, path].slice(0, MAX_IMAGES_PER_MESSAGE));
 		} else if (fallbackText) {
 			setMessage((prev) => {
@@ -287,7 +302,7 @@ export default function PaletteWindow() {
 					<div className="image-attachments">
 						{imagePaths.map((path, i) => (
 							<span key={`${path}-${i}`} className="image-attachment-chip">
-								{path.split(/[/\\]/).pop()}
+								<span>{path.split(/[/\\]/).pop()}</span>
 								<button
 									className="icon-button"
 									onClick={() => {
@@ -341,6 +356,7 @@ export default function PaletteWindow() {
 					filtered.map((r, i) => (
 						<div
 							key={r.id}
+							ref={i === safeSelectedIndex ? selectedRowRef : undefined}
 							className={`recipient-row ${i === safeSelectedIndex ? 'selected' : ''}`}
 							onClick={() => {
 								rememberRecipient(r);

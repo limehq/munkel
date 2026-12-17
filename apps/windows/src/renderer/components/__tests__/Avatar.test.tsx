@@ -102,4 +102,23 @@ describe('Avatar entry animation + pulse (Plan 12 P3.5)', () => {
 
 		timers.advance(AVATAR_PULSE_DURATION_MS);
 	});
+
+	it('falls back to imageBase64 or initials when imageURL fails to load', async () => {
+		let root: ReturnType<typeof create>;
+		await act(async () => {
+			root = create(<Avatar name="Alice Bob" imageURL="https://example.invalid/avatar.png" />);
+		});
+
+		const img = root!.root.findByType('img');
+		await act(async () => {
+			img.props.onError();
+		});
+
+		expect(root!.root.findAllByType('img')).toHaveLength(0);
+		expect(avatarDiv(root!).props.children).toContain('AB');
+
+		await act(async () => {
+			root!.unmount();
+		});
+	});
 });

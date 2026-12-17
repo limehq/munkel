@@ -39,4 +39,22 @@ describe('global.css recipient dropdown and M3 visual parity rules', () => {
 		expect(messageLink![1]).toMatch(/text-decoration\s*:\s*underline/);
 		expect(messageLink![1]).toMatch(/cursor\s*:\s*pointer/);
 	});
+
+	it('anchors .leave-dialog-overlay to viewport and unsets clamping on collapsed/expanded history text', () => {
+		const leaveOverlay = css.match(/\.leave-dialog-overlay\s*\{([^}]*)\}/);
+		expect(leaveOverlay).not.toBeNull();
+		expect(leaveOverlay![1]).toMatch(/position\s*:\s*fixed\s*;/);
+
+		const collapsed = css.match(/\.message-text-collapsed\s*\{([^}]*)\}/);
+		expect(collapsed).not.toBeNull();
+		expect(collapsed![1]).toMatch(/display\s*:\s*block\s*;/);
+		expect(collapsed![1]).toMatch(/max-height\s*:\s*none\s*;/);
+		expect(collapsed![1]).toMatch(/-webkit-line-clamp\s*:\s*unset\s*;/);
+
+		const expandedHistory = css.match(/\.notch-history-list\s+\.message-text:not\(\.message-text-collapsed\)\s*\{([^}]*)\}/);
+		expect(expandedHistory).not.toBeNull();
+		expect(expandedHistory![1]).toMatch(/display\s*:\s*block\s*;/);
+		expect(expandedHistory![1]).toMatch(/max-height\s*:\s*none\s*;/);
+		expect(expandedHistory![1]).toMatch(/-webkit-line-clamp\s*:\s*unset\s*;/);
+	});
 });

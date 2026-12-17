@@ -290,7 +290,6 @@ export default function NotchWidget() {
 		pruneFullImageCache(liveIds);
 
 		for (const entry of history) {
-			if (entry.isOwn) continue;
 			for (const img of entry.images ?? []) {
 				if (requestedImagesRef.current.has(img.id)) continue;
 				requestedImagesRef.current.add(img.id);
@@ -493,11 +492,30 @@ export default function NotchWidget() {
 				} else {
 					clearPreview();
 				}
+				return;
+			}
+			if (
+				previewOwner === 'click-lightbox' &&
+				(e.key === 'c' || e.key === 'C') &&
+				!e.altKey &&
+				previewImage
+			) {
+				e.preventDefault();
+				e.stopPropagation();
+				const loaded = fullImages.get(previewImage.id);
+				const data = fullImage?.data ?? loaded?.data ?? previewImage.thumb;
+				const mime = normalizeSafeImageMime(fullImage?.mime ?? loaded?.mime);
+				void copyAvifBase64ToClipboardAsPng(data, mime)
+					.then(() => {
+						if (!mountedRef.current) return;
+						setCopiedImageId(previewImage.id);
+					})
+					.catch(() => {});
 			}
 		}
 		window.addEventListener('keydown', onKeyDown);
 		return () => window.removeEventListener('keydown', onKeyDown);
-	}, [previewOwner, clearPreview]);
+	}, [previewOwner, clearPreview, previewImage, fullImage, fullImages]);
 
 	function openPreview(group: string, img: IncomingImage, e: React.MouseEvent) {
 		const epoch = ++previewEpoch.current;
@@ -637,6 +655,7 @@ export default function NotchWidget() {
 		e.preventDefault();
 		e.stopPropagation();
 		const down = linkPointerDownRef.current;
+		linkPointerDownRef.current = null;
 		const movedPx = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0;
 		const selection = typeof window !== 'undefined' ? window.getSelection?.() : null;
 		const hasSelection = !!selection && selection.toString().length > 0;
@@ -675,7 +694,7 @@ export default function NotchWidget() {
 				onMouseLeave={() => setHoveredEntryId((current) => (current === entry.id ? null : current))}
 			>
 				<div className="message-row">
-					<Avatar name={sender} size={40} pulse={options?.pulse ?? false} />
+					<Avatar key={entry.id} name={sender} size={40} pulse={options?.pulse ?? false} />
 					<div
 						className="message-body"
 						onPointerDown={(e) => {

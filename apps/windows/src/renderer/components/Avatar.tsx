@@ -65,14 +65,30 @@ export function Avatar({
 }: AvatarProps) {
 	const [from, to] = getAvatarPalette(name);
 	const dotSize = Math.max(7, Math.round(size * 0.34));
-	const showImage = imageURL ?? imageBase64;
+	const [urlFailed, setUrlFailed] = useState(false);
+	const [base64Failed, setBase64Failed] = useState(false);
 	const [pulsing, setPulsing] = useState(pulse);
+
+	useEffect(() => {
+		setUrlFailed(false);
+	}, [imageURL]);
+
+	useEffect(() => {
+		setBase64Failed(false);
+	}, [imageBase64]);
 
 	useEffect(() => {
 		if (!pulsing) return;
 		const timer = setTimeout(() => setPulsing(false), pulseDurationMs);
 		return () => clearTimeout(timer);
 	}, []);
+
+	const activeSrc =
+		!urlFailed && imageURL
+			? imageURL
+			: !base64Failed && imageBase64
+				? `data:image/jpeg;base64,${imageBase64}`
+				: null;
 
 	return (
 		<div
@@ -87,11 +103,18 @@ export function Avatar({
 		>
 			{isEveryone ? (
 				'👥'
-			) : showImage ? (
+			) : activeSrc ? (
 				<img
 					className="avatar-image"
-					src={imageURL ?? `data:image/jpeg;base64,${imageBase64}`}
+					src={activeSrc}
 					alt={name}
+					onError={() => {
+						if (!urlFailed && imageURL) {
+							setUrlFailed(true);
+						} else {
+							setBase64Failed(true);
+						}
+					}}
 				/>
 			) : (
 				getInitials(name)

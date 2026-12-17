@@ -630,7 +630,7 @@ select {
 
 /* Leave confirmation dialog */
 .leave-dialog-overlay {
-	position: absolute;
+	position: fixed;
 	inset: 0;
 	display: flex;
 	align-items: center;
@@ -965,9 +965,19 @@ select {
    applied to `.history-entry` rows rendered with `collapsible: true` — the
    single "current message" view is never truncated. */
 .message-text-collapsed {
+	display: block;
+	max-height: none;
+	-webkit-line-clamp: unset;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.notch-history-list .message-text:not(.message-text-collapsed) {
+	display: block;
+	max-height: none;
+	overflow: visible;
+	-webkit-line-clamp: unset;
 }
 
 .message-link {

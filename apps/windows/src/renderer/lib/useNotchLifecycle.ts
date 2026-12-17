@@ -128,12 +128,13 @@ export function useNotchLifecycle(options?: { onNotchHide?: () => void }): UseNo
 
 	const copyText = useCallback(
 		(entry: NotchHistoryEntry, fullImageBase64?: string, fullImageMime?: string) => {
+			setInteracted(true);
 			if (fullImageBase64) {
 				void copyAvifBase64ToClipboardAsPng(fullImageBase64, fullImageMime).catch(() => {
-					void navigator.clipboard.writeText(entry.text);
+					void Promise.resolve(navigator.clipboard.writeText(entry.text)).catch(() => {});
 				});
 			} else {
-				void navigator.clipboard.writeText(entry.text);
+				void Promise.resolve(navigator.clipboard.writeText(entry.text)).catch(() => {});
 			}
 			setCopiedId(entry.id);
 		},
@@ -201,19 +202,29 @@ export function useNotchLifecycle(options?: { onNotchHide?: () => void }): UseNo
 				phaseTimers.current = [fullTimer, retractTimer];
 			}
 		} else {
-			const elapsed = Date.now() - Date.parse(newest.receivedAt);
-			const seeded = notchPhaseForElapsed(elapsed);
-			setPhase(seeded);
-			if (seeded === 'full') {
-				const peekIn = NOTCH_FULL_MS - elapsed;
-				const retractIn = NOTCH_RETRACT_AT_MS - elapsed;
-				phaseTimers.current = [
-					setTimeout(() => setPhase('peek'), peekIn),
-					setTimeout(() => setPhase('retracted'), retractIn),
-				];
-			} else if (seeded === 'peek') {
-				const retractIn = NOTCH_RETRACT_AT_MS - elapsed;
-				phaseTimers.current = [setTimeout(() => setPhase('retracted'), retractIn)];
+			const elapsed = Math.max(0, Date.now() - Date.parse(newest.receivedAt));
+			if (newest.silent) {
+				const peekDuration = NOTCH_RETRACT_AT_MS - NOTCH_FULL_MS;
+				if (elapsed < peekDuration) {
+					setPhase('peek');
+					phaseTimers.current = [setTimeout(() => setPhase('retracted'), peekDuration - elapsed)];
+				} else {
+					setPhase('retracted');
+				}
+			} else {
+				const seeded = notchPhaseForElapsed(elapsed);
+				setPhase(seeded);
+				if (seeded === 'full') {
+					const peekIn = NOTCH_FULL_MS - elapsed;
+					const retractIn = NOTCH_RETRACT_AT_MS - elapsed;
+					phaseTimers.current = [
+						setTimeout(() => setPhase('peek'), peekIn),
+						setTimeout(() => setPhase('retracted'), retractIn),
+					];
+				} else if (seeded === 'peek') {
+					const retractIn = NOTCH_RETRACT_AT_MS - elapsed;
+					phaseTimers.current = [setTimeout(() => setPhase('retracted'), retractIn)];
+				}
 			}
 		}
 
@@ -248,6 +259,7 @@ export function useNotchLifecycle(options?: { onNotchHide?: () => void }): UseNo
 			if (historyRef.current.length > 0) {
 				cancelHoverLeave();
 				setUi('open');
+				setInteracted(true);
 			}
 		});
 		return () => {
