@@ -729,7 +729,7 @@ test("MUNKEL_PIPE surfaces invalid JSON instead of triggering auto-launch", asyn
 })
 
 test.if(process.platform === "win32")(
-  "Windows launchApp spawns %LOCALAPPDATA%\\Programs\\Munkel\\Munkel.exe detached without awaiting exit",
+  "Windows launchApp spawns %LOCALAPPDATA%\\Programs\\@munkelwindows\\Munkel.exe detached without awaiting exit",
   async () => {
     const dir = await mkdtemp(join(tmpdir(), "munkel-cli-win-launch-"))
     tempDirs.push(dir)
@@ -737,7 +737,7 @@ test.if(process.platform === "win32")(
     const pidFile = join(dir, "fake-app.pid")
     fakeAppPidFiles.push(pidFile)
     const fakeAppSrc = join(dir, "fake-munkel.ts")
-    const exeDir = join(dir, "Programs", "Munkel")
+    const exeDir = join(dir, "Programs", "@munkelwindows")
     await mkdir(exeDir, { recursive: true })
     const exePath = join(exeDir, "Munkel.exe")
     const transportPath = fileURLToPath(new URL("../../../packages/shared-wire/src/transport.ts", import.meta.url))

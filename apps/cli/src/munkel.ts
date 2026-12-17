@@ -234,7 +234,7 @@ function resolveWindowsExe(): string {
   if (explicitExe) return explicitExe
   const localAppData = process.env.LOCALAPPDATA?.trim()
   if (localAppData) {
-    const installed = join(localAppData, "Programs", "Munkel", "Munkel.exe")
+    const installed = join(localAppData, "Programs", "@munkelwindows", "Munkel.exe")
     if (existsSync(installed)) return installed
   }
   return "Munkel.exe"
