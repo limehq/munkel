@@ -24,13 +24,13 @@ export function generateBlobKey(): string {
 	return Buffer.from(bytes).toString('base64url');
 }
 
-export interface UploadResult {
+interface UploadResult {
 	ok: boolean;
 	status?: number;
 	error?: string;
 }
 
-export const UPLOAD_TIMEOUT_MS = 30_000;
+const UPLOAD_TIMEOUT_MS = 30_000;
 
 export async function uploadBlob(
 	relayUrl: string,

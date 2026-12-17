@@ -107,7 +107,3 @@ export function showMenuWindow(win: BrowserWindow | null): void {
 	win.show();
 	win.focus();
 }
-
-export function hideMenuWindow(win: BrowserWindow | null): void {
-	win?.hide();
-}

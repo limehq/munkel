@@ -7,8 +7,7 @@ import { memberLabel } from '../../shared/member-label';
 import type { LastPaletteTarget, PresenceStatus } from '../../shared/types';
 import { resolvePaletteStartIndex } from '../lib/resolve-palette-start-index';
 import { MAX_MESSAGE_CHARS, clampMessageText } from '@munkel/shared-wire/message-limits';
-
-const MAX_IMAGES_PER_MESSAGE = 8;
+import { MAX_IMAGES_PER_MESSAGE } from '@munkel/shared-wire/wire-constants';
 
 interface Recipient {
 	id: string;

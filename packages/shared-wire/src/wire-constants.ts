@@ -7,3 +7,5 @@ export const MAX_BLOB_BYTES = 3 * 1024 * 1024;
 export const MAX_PAYLOAD_CHARS = 48 * 1024;
 
 export const MAX_CHAT_CHARS = MAX_MESSAGE_CHARS;
+
+export const MAX_IMAGES_PER_MESSAGE = 8;

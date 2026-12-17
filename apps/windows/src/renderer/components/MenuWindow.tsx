@@ -7,13 +7,12 @@ import { acceleratorFromKeyboardEvent } from '../lib/hotkey-recorder';
 import { generateWordCode } from '../lib/word-codes';
 import { DEFAULT_PALETTE_HOTKEY, formatAcceleratorLabel } from '../../shared/accelerator';
 import { MAX_MESSAGE_CHARS, clampMessageText } from '@munkel/shared-wire/message-limits';
+import { MAX_IMAGES_PER_MESSAGE } from '@munkel/shared-wire/wire-constants';
 import { formatSkippedImages } from '../../shared/send-result';
 import { memberLabel } from '../../shared/member-label';
 import type { CircleState, DisplayInfo, GitHubLoginState, IdentityState, Member, PresenceStatus, UpdateState } from '../../shared/types';
 
 export const CODE_COPY_FEEDBACK_MS = 1_500;
-
-const MAX_IMAGES_PER_MESSAGE = 8;
 
 function formatIpcError(err: unknown, fallback: string): string {
 	if (!(err instanceof Error)) return fallback;

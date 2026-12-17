@@ -7,9 +7,9 @@ const PING_INTERVAL_MS = 30_000;
 const PONG_TIMEOUT_MS = PING_INTERVAL_MS * 2;
 export const MAX_INBOUND_FRAME_BYTES = 64 * 1024;
 
-export type WebSocketConstructor = new (url: string, options: WebSocket.ClientOptions) => WebSocket;
+type WebSocketConstructor = new (url: string, options: WebSocket.ClientOptions) => WebSocket;
 
-export function createRelayWebSocket(
+function createRelayWebSocket(
 	url: string,
 	WebSocketCtor: WebSocketConstructor = WebSocket,
 ): WebSocket {

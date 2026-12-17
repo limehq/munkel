@@ -12,7 +12,7 @@ const palettes: [string, string][] = [
 	['#57d6dc', '#2980b8'],
 ];
 
-export function getAvatarPalette(name: string): [string, string] {
+function getAvatarPalette(name: string): [string, string] {
 	let hash = 0xcbf29ce484222325n;
 	for (const byte of new TextEncoder().encode(name)) {
 		hash ^= BigInt(byte);
@@ -21,7 +21,7 @@ export function getAvatarPalette(name: string): [string, string] {
 	return palettes[Number(hash % BigInt(palettes.length))];
 }
 
-export function getInitials(name: string): string {
+function getInitials(name: string): string {
 	return name
 		.split(/\s+/)
 		.filter(Boolean)

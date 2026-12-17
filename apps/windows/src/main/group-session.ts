@@ -39,8 +39,8 @@ export interface GroupSessionCallbacks {
 }
 
 export const RECEIVED_IMAGES_LRU_CAP = 32;
-export const OWN_SENT_IMAGE_TTL_MS = 66_000;
-export const OWN_SENT_IMAGE_MAX_ENTRIES = 32;
+const OWN_SENT_IMAGE_TTL_MS = 66_000;
+const OWN_SENT_IMAGE_MAX_ENTRIES = 32;
 const MAX_PROFILE_DISPLAY_NAME_CHARS = 64;
 const MAX_PROFILE_AVATAR_CHARS = 256 * 1024;
 

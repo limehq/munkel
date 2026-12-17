@@ -15,10 +15,10 @@ export interface NotchHistoryEntry extends NotchMessage {
 	id: string;
 }
 
-export type NotchUiState = 'collapsed' | 'open';
+type NotchUiState = 'collapsed' | 'open';
 
 const HOVER_LEAVE_DELAY_MS = 150;
-export const HOVER_CEILING_MS = 8_000;
+const HOVER_CEILING_MS = 8_000;
 const EMPTY_HIDE_DELAY_MS = 350;
 const COPY_FEEDBACK_MS = 1_500;
 const PRUNE_INTERVAL_MS = 1_000;

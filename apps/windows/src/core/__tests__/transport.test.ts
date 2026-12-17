@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'bun:test';
 import { createControlServer, createControlClient } from '@munkel/shared-wire/transport';
-import { buildPipeName } from '@munkel/shared-wire/control';
+import { generatePipeName } from '@munkel/shared-wire/control';
 import type { ControlRequest, ControlResponse } from '@munkel/shared-wire/control';
 
 describe('named-pipe transport', () => {
@@ -9,7 +9,7 @@ describe('named-pipe transport', () => {
   let client: { request(req: ControlRequest): Promise<ControlResponse>; close(): Promise<void> };
 
   beforeEach(async () => {
-    pipeName = buildPipeName(`test-${Date.now()}`);
+    pipeName = generatePipeName(`test-${Date.now()}`);
     server = await createControlServer(pipeName, async (req) => {
       if (req.action === 'echo') {
         return { ok: true, groups: [{ code: req.group ?? 'none', connected: true, members: [] }] };

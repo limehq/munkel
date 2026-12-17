@@ -1,4 +1,7 @@
 import imageSize from 'image-size';
+import { MAX_IMAGES_PER_MESSAGE } from '@munkel/shared-wire/wire-constants';
+
+export { MAX_IMAGES_PER_MESSAGE };
 
 let encodeAvifInit: (
 	data: ImageData,
@@ -10,7 +13,6 @@ export const MAX_FULL_PIXELS = 2048;
 export const MAX_THUMB_BYTES = 12 * 1024;
 export const MAX_THUMB_PIXELS = 256;
 export const ALBUM_THUMB_BUDGET = 16_384;
-export const MAX_IMAGES_PER_MESSAGE = 8;
 export const MAX_SOURCE_BYTES = 32 * 1024 * 1024;
 export const MAX_DECODE_PIXELS = 64 * 1024 * 1024;
 

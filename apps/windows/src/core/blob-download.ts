@@ -2,14 +2,14 @@ import { GROUP_ID_REGEX } from '@munkel/shared-wire/protocol';
 import { BLOB_KEY_REGEX, MAX_BLOB_BYTES } from '@munkel/shared-wire/wire-constants';
 import { blobBaseUrl } from './blob-upload.js';
 
-export interface DownloadResult {
+interface DownloadResult {
 	ok: boolean;
 	status?: number;
 	body?: Uint8Array;
 	error?: string;
 }
 
-export const BLOB_DOWNLOAD_TIMEOUT_MS = 30_000;
+const BLOB_DOWNLOAD_TIMEOUT_MS = 30_000;
 
 export interface DownloadTimers<T = unknown> {
 	setTimeout: (fn: () => void, ms: number) => T;

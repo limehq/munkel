@@ -8,19 +8,17 @@ export function isGitHubLoginActive(phase: GitHubLoginPhase): boolean {
 }
 
 export interface DismissSuppressionInput {
-	pickerOpen: boolean;
 	githubLoginActive: boolean;
 	devToolsOpen: boolean;
 	isDev: boolean;
 }
 
 export function isDismissSuppressed({
-	pickerOpen,
 	githubLoginActive,
 	devToolsOpen,
 	isDev,
 }: DismissSuppressionInput): boolean {
-	return pickerOpen || githubLoginActive || (isDev && devToolsOpen);
+	return githubLoginActive || (isDev && devToolsOpen);
 }
 
 export interface MenuReopenInput {

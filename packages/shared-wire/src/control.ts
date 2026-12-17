@@ -40,14 +40,6 @@ function ensureControlConfigDir(): string {
   return dir;
 }
 
-export function buildPipeName(username?: string): string {
-  const user = username ?? process.env.USERNAME ?? process.env.USER ?? 'default';
-  if (process.platform === 'win32') {
-    return `\\\\.\\pipe\\Munkel-${user}-Control`;
-  }
-  return join(ensureControlConfigDir(), 'control.sock');
-}
-
 export function generatePipeName(username?: string): string {
   const user = username ?? process.env.USERNAME ?? process.env.USER ?? 'default';
   const suffix = randomBytes(16).toString('hex');

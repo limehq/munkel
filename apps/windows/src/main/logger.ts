@@ -1,4 +1,4 @@
-export const isDebugTray = () => process.env.MUNKEL_DEBUG_TRAY === '1';
+const isDebugTray = () => process.env.MUNKEL_DEBUG_TRAY === '1';
 
 const MAX_LOG_STRING_LENGTH = 200;
 

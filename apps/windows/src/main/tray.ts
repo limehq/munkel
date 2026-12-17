@@ -14,7 +14,7 @@ export interface TrayDeps {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export interface TrayHandlers {
+interface TrayHandlers {
 	toggleMenu: () => void;
 	showPalette: () => void;
 	checkForUpdates: () => void;
@@ -97,7 +97,7 @@ function buildTrayMenuTemplate(handlers: TrayHandlers, rebuild: () => void): Ele
 	return items;
 }
 
-export function rebuildTrayMenu(
+function rebuildTrayMenu(
 	tray: Tray,
 	handlers: TrayHandlers,
 	deps: Pick<TrayDeps, 'buildMenuFromTemplate'>,

@@ -7,6 +7,7 @@ import { basename, join, resolve as resolvePath } from "node:path"
 import { getControlPipePath, readControlPipeName, type ControlGroupInfo, type ControlRequest, type ControlResponse } from "@munkel/shared-wire/control"
 import { createControlClient, probeControlPipe, type ControlClient } from "@munkel/shared-wire/transport"
 import { MAX_MESSAGE_CHARS, clampMessageText } from "@munkel/shared-wire/message-limits"
+import { MAX_IMAGES_PER_MESSAGE } from "@munkel/shared-wire/wire-constants"
 
 const devMode =
   process.env.MUNKEL_DEV === "1" || basename(process.execPath).startsWith("munkel-dev")
@@ -37,8 +38,6 @@ function fail(message: string, code = 1): never {
 }
 
 const SUPPORTED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".avif", ".heic", ".heif"]
-
-const MAX_IMAGES = 8
 
 function joinMessage(parts: string[]): string {
   const text = parts.join(" ")
@@ -117,8 +116,8 @@ if (args[0] === "channels" || args[0] === "circles" || args[0] === "groups") {
   if (rawPaths.length === 0) {
     fail(usageImage, 64)
   }
-  if (rawPaths.length > MAX_IMAGES) {
-    fail(`too many images (${rawPaths.length} > ${MAX_IMAGES})`, 64)
+  if (rawPaths.length > MAX_IMAGES_PER_MESSAGE) {
+    fail(`too many images (${rawPaths.length} > ${MAX_IMAGES_PER_MESSAGE})`, 64)
   }
   const imagePaths: string[] = []
   for (const raw of rawPaths) {
@@ -321,15 +320,18 @@ async function waitForTransport(timeoutMs = 8000, intervalMs = 150) {
   }
 }
 
-let response: ControlResponse | null = null
-try {
-  response = await openAndSend(request)
-} catch (error) {
-  if (error instanceof Error && error.message === "timeout") {
-    fail("the Munkel app accepted the connection but never replied — it may be busy; try again", 75)
+async function sendOrFail(req: ControlRequest): Promise<ControlResponse | null> {
+  try {
+    return await openAndSend(req)
+  } catch (error) {
+    if (error instanceof Error && error.message === "timeout") {
+      fail("the Munkel app accepted the connection but never replied — it may be busy; try again", 75)
+    }
+    fail("No valid response from the app")
   }
-  fail("No valid response from the app")
 }
+
+let response = await sendOrFail(request)
 if (!response) {
   if (!shouldAutoLaunch()) {
     const address = usePipe ? (resolvePipePath() ?? getControlPipePath()) : (socketPath as string)
@@ -340,14 +342,7 @@ if (!response) {
   if (!(await waitForTransport())) {
     fail(`started the Munkel app but its ${usePipe ? "control pipe" : "control socket"} never came up`)
   }
-  try {
-    response = await openAndSend(request)
-  } catch (error) {
-    if (error instanceof Error && error.message === "timeout") {
-      fail("the Munkel app accepted the connection but never replied — it may be busy; try again", 75)
-    }
-    fail("No valid response from the app")
-  }
+  response = await sendOrFail(request)
 }
 if (!response) {
   fail("No valid response from the app")

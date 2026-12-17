@@ -13,7 +13,7 @@ export interface GitHubDeviceCodeGrant {
 	intervalMs: number;
 }
 
-export interface GitHubUser {
+interface GitHubUser {
 	login: string;
 	name?: string;
 	avatarUrl?: string;

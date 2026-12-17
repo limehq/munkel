@@ -5,11 +5,9 @@ import {
 	GitHubDeviceAuth,
 	type GitHubAuthError,
 } from '../core/github-device-auth';
-import type { GitHubLoginPhase, GitHubLoginState } from '../shared/types';
+import type { GitHubLoginState } from '../shared/types';
 import { isAllowedGitHubVerificationUrl } from './github-login-url';
 import type { AppState } from './session-store';
-
-export type { GitHubLoginPhase, GitHubLoginState } from '../shared/types';
 
 class GitHubLoginCancelledError extends Error {
 	constructor() {

@@ -3,15 +3,15 @@ export interface GlobalShortcutApi {
 	unregister(accelerator: string): void;
 }
 
-export const HOVER_COPY_IDLE_MS = 15_000;
+const HOVER_COPY_IDLE_MS = 15_000;
 
-export interface HoverCopyController {
+interface HoverCopyController {
 	setActive(active: boolean): boolean;
 	readonly isActive: boolean;
 	dispose(): void;
 }
 
-export const HOVER_COPY_REARM_COOLDOWN_MS = 300;
+const HOVER_COPY_REARM_COOLDOWN_MS = 300;
 
 export function createHoverCopyController(
 	onTrigger: () => void,

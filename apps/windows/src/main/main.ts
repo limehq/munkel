@@ -21,7 +21,6 @@ import { focusNotchForReply, unfocusNotchAfterReply } from './notch-focus';
 import { createPaletteWindow, showPalette, hidePalette, positionPaletteWindow } from './palette-window';
 import { createTray, setTrayUpdateBadge } from './tray';
 import { createFakeNotchInjector } from './fake-notch-injector';
-import { unregisterShortcuts } from './shortcuts';
 import {
 	createHoverCopyController,
 	handleNotchSetInteractive,
@@ -115,7 +114,6 @@ function makeMenuWindow(): BrowserWindow {
 	return createMenuWindow({
 		isDismissSuppressed: () =>
 			isDismissSuppressed({
-				pickerOpen: false,
 				githubLoginActive,
 				devToolsOpen: menuWindow?.webContents.isDevToolsOpened() ?? false,
 				isDev,
@@ -492,7 +490,7 @@ app.on('before-quit', () => {
 	disposeHoverCopyDisarm = null;
 	disposeDisplayListeners?.();
 	disposeDisplayListeners = null;
-	unregisterShortcuts();
+	globalShortcut.unregisterAll();
 	void controlServer?.close();
 	controlServer = null;
 	updateService?.dispose();
