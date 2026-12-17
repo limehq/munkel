@@ -820,3 +820,51 @@ test.if(process.platform === "win32")(
     expect(stdout).toBe("")
   },
 )
+
+test("MUNKEL_PIPE fails without relaunching or retrying when server closes after reading request (S2)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "munkel-cli-s2-"))
+  tempDirs.push(dir)
+  const pipePath =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\munkel-cli-s2-${process.pid}-${Math.random().toString(36).slice(2)}`
+      : join(dir, "control.sock")
+
+  const requests: unknown[] = []
+  const server = net.createServer((socket) => {
+    let buf = ""
+    socket.on("data", (chunk) => {
+      buf += chunk.toString()
+      const idx = buf.indexOf("\n")
+      if (idx !== -1) {
+        requests.push(JSON.parse(buf.slice(0, idx)))
+        socket.end()
+      }
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(pipePath, resolve))
+  stopFakeApp = () => {
+    server.close()
+  }
+
+  const env = { ...process.env }
+  delete env.MUNKEL_SOCKET
+  env.MUNKEL_PIPE = pipePath
+  env.MUNKEL_LAUNCH_CMD = "exit 99"
+
+  const proc = Bun.spawn(["bun", cliPath, "dm", "sebil", "hello"], {
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+
+  expect(requests).toHaveLength(1)
+  expect(exitCode).toBe(1)
+  expect(stderr).toContain("No valid response from the app")
+  expect(stderr).not.toContain("starting the Munkel app")
+  expect(stdout).toBe("")
+})

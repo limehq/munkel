@@ -13,6 +13,7 @@ import {
 } from '../control.js';
 import {
 	createControlClient,
+	TransportError,
 	createControlServer,
 	MAX_CONTROL_LINE_BYTES,
 	probeControlPipe,
@@ -248,5 +249,40 @@ describe('control transport', () => {
 
 		expect(closed).toBe(true);
 		expect(handlerCalled).toBe(false);
+	});
+
+	it('marks TransportError.connectFailed true before connect and false when closed after connect (S2)', async () => {
+		const dir = await makeTempDir();
+		const missingPipe = makePipeName(dir, 'missing');
+		const missingClient = await createControlClient(missingPipe);
+		let missingErr: unknown;
+		try {
+			await missingClient.request({ action: 'groups' });
+		} catch (err) {
+			missingErr = err;
+		}
+		expect(missingErr).toBeInstanceOf(TransportError);
+		expect((missingErr as TransportError).connectFailed).toBe(true);
+
+		const dropPipe = makePipeName(dir, 'drop');
+		const dropServer = net.createServer((socket) => {
+			socket.once('data', () => {
+				socket.destroy();
+			});
+		});
+		await new Promise<void>((resolve) => dropServer.listen(dropPipe, resolve));
+		servers.push({
+			close: () => new Promise<void>((resolve) => dropServer.close(() => resolve())),
+		});
+
+		const dropClient = await createControlClient(dropPipe);
+		let dropErr: unknown;
+		try {
+			await dropClient.request({ action: 'groups' });
+		} catch (err) {
+			dropErr = err;
+		}
+		expect(dropErr).toBeInstanceOf(TransportError);
+		expect((dropErr as TransportError).connectFailed).toBe(false);
 	});
 });

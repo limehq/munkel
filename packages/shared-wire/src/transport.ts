@@ -2,10 +2,13 @@ import net from 'node:net';
 import type { ControlRequest, ControlResponse } from './control.js';
 
 export class TransportError extends Error {
-  constructor(message: string, cause?: unknown) {
+  readonly connectFailed: boolean;
+
+  constructor(message: string, cause?: unknown, connectFailed = false) {
     super(message);
     this.name = 'TransportError';
     this.cause = cause;
+    this.connectFailed = connectFailed;
   }
 }
 
@@ -135,6 +138,7 @@ export function createControlClient(pipeName: string): Promise<ControlClient> {
     }
     return new Promise((resolveRequest, rejectRequest) => {
       let settled = false;
+      let connected = false;
       let buffer = '';
 
       const socket = net.createConnection(path, () => {
@@ -142,6 +146,7 @@ export function createControlClient(pipeName: string): Promise<ControlClient> {
           socket.destroy();
           return;
         }
+        connected = true;
         socket.setEncoding('utf8');
         socket.write(`${JSON.stringify(req)}\n`);
       });
@@ -184,14 +189,14 @@ export function createControlClient(pipeName: string): Promise<ControlClient> {
       });
 
       socket.on('error', (err) => {
-        fail(new TransportError(`Control request failed on ${pipeName}`, err));
+        fail(new TransportError(`Control request failed on ${pipeName}`, err, !connected));
       });
 
       socket.on('close', () => {
         activeSockets.delete(socket);
         if (settled) return;
         settled = true;
-        rejectRequest(new TransportError('Connection closed before response'));
+        rejectRequest(new TransportError('Connection closed before response', undefined, !connected));
       });
     });
   }
