@@ -38,8 +38,8 @@ Munkel for Windows — Electron + Vite + React + TypeScript client.
 
 ## Auto-updates
 
-The Windows app uses `electron-updater` with a GitHub Releases feed
-(`limehq/munkel`).
+The Windows app uses `electron-updater` with a dedicated HTTPS generic feed
+(`https://munkel.app/downloads/windows`, separate from macOS `latest` releases).
 
 - Packaged builds automatically check for updates on launch and every 24 hours
   by default. A "Check Automatically" checkbox in the settings popover lets

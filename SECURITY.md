@@ -10,16 +10,17 @@ release, fixes land on `main` and are included in the next release.
 updates; the Homebrew cask (`auto_updates true`) defers to Sparkle.
 
 **Windows.** Updates use
-[electron-updater](https://www.electron.build/auto-update) against the
-GitHub Releases feed. On each check the app fetches `latest.yml` over HTTPS
+[electron-updater](https://www.electron.build/auto-update) against a
+dedicated HTTPS feed (`https://munkel.app/downloads/windows`, separate from the
+macOS `latest` GitHub release). On each check the app fetches `latest.yml` over HTTPS
 and verifies the downloaded installer against the checksum published there.
 Release artifacts are currently **unsigned**, and publisher verification is
 **disabled** (`verifyUpdateCodeSignature: false` in
 `apps/windows/electron-builder.yml`): the updater does not confirm who built
 the installer, only that it matches the feed. **Trust boundary:** anyone who
 can alter both the release feed and the installer — for example by
-compromising the publishing repository or breaking HTTPS to GitHub Releases
-— could cause the app to install a different binary. This is a deliberate decision ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)),
+compromising the feed host or breaking HTTPS — could cause the app to install a
+different binary. This is a deliberate decision ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)),
 not an oversight; Authenticode signing is tracked separately.
 
 ## Reporting a vulnerability

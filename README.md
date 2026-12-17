@@ -9,8 +9,8 @@
 Windows builds are currently unsigned and do not verify publisher identity
 on update — see [SECURITY.md](SECURITY.md). Windows SmartScreen or Defender
 may show an "Unknown publisher" warning on first install; click `More info`
-and then `Run anyway`. Auto-updates still check integrity against the GitHub
-Releases feed, but they do not prove the installer came from a signed
+and then `Run anyway`. Auto-updates still check integrity against the Windows
+HTTPS update feed, but they do not prove the installer came from a signed
 publisher ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)).
 
 [![CI](https://github.com/limehq/munkel/actions/workflows/ci.yml/badge.svg)](https://github.com/limehq/munkel/actions/workflows/ci.yml)
