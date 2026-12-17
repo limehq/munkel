@@ -51,6 +51,7 @@ export type { StateUpdate, CircleState } from '../shared/types';
 interface IdentityUpdate {
 	displayName: string;
 	avatar?: string;
+	avatarURL?: string;
 	githubLogin?: string;
 }
 
@@ -81,6 +82,7 @@ export class AppState {
 			memberId: persisted.memberId,
 			displayName: persisted.displayName,
 			avatar: persisted.avatar,
+			avatarURL: persisted.avatarURL,
 			githubLogin: persisted.githubLogin,
 			presenceStatus,
 			effectiveStatus: presenceStatus,

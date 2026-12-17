@@ -17,6 +17,7 @@ export interface PersistedState {
 	memberId: string;
 	displayName: string;
 	avatar?: string;
+	avatarURL?: string;
 	githubLogin?: string;
 	presenceStatus: PresenceStatus;
 	circles: PersistedCircle[];
@@ -376,6 +377,7 @@ export class IdentityStore {
 				PersistedState,
 				| 'displayName'
 				| 'avatar'
+				| 'avatarURL'
 				| 'githubLogin'
 				| 'presenceStatus'
 				| 'launchAtLogin'
@@ -450,6 +452,9 @@ export class IdentityStore {
 		}
 		if (typeof draft.displayName !== 'string') {
 			draft.displayName = '';
+		}
+		if (typeof draft.avatarURL !== 'string' || draft.avatarURL.length === 0) {
+			delete draft.avatarURL;
 		}
 		if (typeof draft.presenceStatus !== 'string' || !['online', 'dnd', 'away'].includes(draft.presenceStatus)) {
 			draft.presenceStatus = 'online';

@@ -37,6 +37,7 @@ export interface IdentityState {
 	memberId: string;
 	displayName: string;
 	avatar?: string;
+	avatarURL?: string;
 	githubLogin?: string;
 	presenceStatus: PresenceStatus;
 	effectiveStatus: PresenceStatus;
