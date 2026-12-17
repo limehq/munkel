@@ -11,6 +11,22 @@ import {
 import type { ImageItem } from '../core';
 import { fileTooLargeReason, type SkippedImage } from '../shared/send-result';
 
+const WINDOWS_DRIVE_ABS_RE = /^[A-Za-z]:[\\/]/;
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+
+/**
+ * Rejects non-strings, empty strings, control characters, UNC paths (`\\server\share`,
+ * `//server/share`), Windows device paths (`\\.\...`, `\\?\...`), and relative paths so
+ * Windows never initiates outbound SMB/NTLM connections or resolves unexpected paths.
+ */
+export function isSafeLocalImagePath(filePath: unknown): filePath is string {
+	if (typeof filePath !== 'string' || filePath.length === 0) return false;
+	if (CONTROL_CHAR_RE.test(filePath)) return false;
+	if (filePath.replace(/\\/g, '/').startsWith('//')) return false;
+	if (WINDOWS_DRIVE_ABS_RE.test(filePath)) return true;
+	return filePath.startsWith('/');
+}
+
 export const READ_CONCURRENCY = 2;
 
 export type ImageAlbumSendDeps = {
@@ -60,6 +76,9 @@ async function prepareOneImage(
 ): Promise<PreparedSlot> {
 	await pipelineLimiter.acquire();
 	try {
+		if (!isSafeLocalImagePath(path)) {
+			return { index, skip: { path, reason: `Invalid image path: ${path}` } };
+		}
 		let fileStat;
 		try {
 			fileStat = await deps.stat(path);

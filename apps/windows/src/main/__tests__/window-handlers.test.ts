@@ -171,7 +171,7 @@ function createHarness(options: { isDev?: boolean; nullWindows?: boolean; openEx
 		return handler({ sender: senderFor(role) } as IpcMainInvokeEvent, ...args);
 	};
 
-	return { handlers, called, hiddenCalls, openedUrls, preferredDisplaysSet, invoke };
+	return { handlers, called, hiddenCalls, openedUrls, preferredDisplaysSet, senderFor, invoke };
 }
 
 interface ChannelCase {
@@ -463,5 +463,22 @@ describe('window-handlers sender matrix', () => {
 		expect(await h.invoke(IPC_CHANNELS.SET_PREFERRED_DISPLAY, 'menu', Number.NaN)).toBe(false);
 		expect(await h.invoke(IPC_CHANNELS.SET_PREFERRED_DISPLAY, 'menu', '1')).toBe(false);
 		expect(h.preferredDisplaysSet).toEqual([null, 1]);
+	});
+
+	it('rejects window IPC calls from subframes (senderFrame !== sender.mainFrame)', async () => {
+		const h = createHarness();
+		const mainFrame = { routingId: 1 };
+		const subFrame = { routingId: 2 };
+		const menuSender = h.senderFor('menu');
+		(menuSender as unknown as { mainFrame: unknown }).mainFrame = mainFrame;
+
+		const handler = h.handlers.get(IPC_CHANNELS.OPEN_EXTERNAL_URL);
+		expect(handler).toBeDefined();
+		const ok = await handler!(
+			{ sender: menuSender, senderFrame: subFrame } as unknown as IpcMainInvokeEvent,
+			'https://munkel.app',
+		);
+		expect(ok).toBe(false);
+		expect(h.openedUrls).toEqual([]);
 	});
 });

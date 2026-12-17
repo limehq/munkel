@@ -212,3 +212,44 @@ describe('installRendererCsp', () => {
 		});
 	});
 });
+
+describe('BrowserWindow webPreferences hardening', () => {
+	it('sets sandbox: true, contextIsolation: true, and nodeIntegration: false on notch and palette windows', async () => {
+		const { createNotchWindow } = await import('../notch-window');
+		const { createPaletteWindow } = await import('../palette-window');
+
+		const captured: Array<Electron.BrowserWindowConstructorOptions['webPreferences']> = [];
+		const makeFakeWin = () =>
+			({
+				setContentProtection: () => {},
+				setPosition: () => {},
+				loadURL: () => {},
+				on: () => {},
+				isDestroyed: () => false,
+				webContents: {
+					setWindowOpenHandler: () => {},
+					on: () => {},
+				},
+			}) as unknown as BrowserWindow;
+
+		const deps = {
+			screen: {
+				getPrimaryDisplay: () => ({ id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
+			},
+			createWindow: (options: Electron.BrowserWindowConstructorOptions) => {
+				captured.push(options.webPreferences);
+				return makeFakeWin();
+			},
+		};
+
+		createNotchWindow(undefined, deps);
+		createPaletteWindow(undefined, deps);
+
+		expect(captured).toHaveLength(2);
+		for (const prefs of captured) {
+			expect(prefs?.contextIsolation).toBe(true);
+			expect(prefs?.nodeIntegration).toBe(false);
+			expect(prefs?.sandbox).toBe(true);
+		}
+	});
+});

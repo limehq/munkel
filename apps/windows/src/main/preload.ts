@@ -1,6 +1,15 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { GitHubLoginState, IpcApi, NotchMessage, PresenceStatus, StateUpdate, UpdateState } from '../shared/types';
+import type { IpcApi, PresenceStatus } from '../shared/types';
 import { IPC_CHANNELS, PUSH_CHANNELS } from '../shared/ipc-channels';
+
+function subscribe<T extends unknown[]>(
+	channel: string,
+	callback: (...args: T) => void,
+): () => void {
+	const handler = (_event: Electron.IpcRendererEvent, ...args: T) => callback(...args);
+	ipcRenderer.on(channel, handler);
+	return () => ipcRenderer.removeListener(channel, handler);
+}
 
 const api: IpcApi = {
 	hideWindow: () => ipcRenderer.invoke(IPC_CHANNELS.HIDE_WINDOW),
@@ -47,16 +56,8 @@ const api: IpcApi = {
 
 	getLastPaletteTarget: () => ipcRenderer.invoke(IPC_CHANNELS.GET_LAST_PALETTE_TARGET),
 	setLastPaletteTarget: (target) => ipcRenderer.invoke(IPC_CHANNELS.SET_LAST_PALETTE_TARGET, target),
-	onPaletteShow: (callback) => {
-		const handler = () => callback();
-		ipcRenderer.on(PUSH_CHANNELS.PALETTE_SHOW, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.PALETTE_SHOW, handler);
-	},
-	onPaletteHide: (callback) => {
-		const handler = () => callback();
-		ipcRenderer.on(PUSH_CHANNELS.PALETTE_HIDE, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.PALETTE_HIDE, handler);
-	},
+	onPaletteShow: (callback) => subscribe(PUSH_CHANNELS.PALETTE_SHOW, callback),
+	onPaletteHide: (callback) => subscribe(PUSH_CHANNELS.PALETTE_HIDE, callback),
 
 	isDev: () => ipcRenderer.invoke(IPC_CHANNELS.GET_IS_DEV),
 
@@ -75,56 +76,16 @@ const api: IpcApi = {
 	fetchFullImage: (code, r2Key) => ipcRenderer.invoke(IPC_CHANNELS.FETCH_FULL_IMAGE, code, r2Key),
 	openExternalUrl: (url) => ipcRenderer.invoke(IPC_CHANNELS.OPEN_EXTERNAL_URL, url),
 
-	onStateUpdate: (callback) => {
-		const handler = (_event: Electron.IpcRendererEvent, data: StateUpdate) => callback(data);
-		ipcRenderer.on(PUSH_CHANNELS.STATE_UPDATE, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.STATE_UPDATE, handler);
-	},
-	onGitHubLoginState: (callback) => {
-		const handler = (_event: Electron.IpcRendererEvent, data: GitHubLoginState) => callback(data);
-		ipcRenderer.on(PUSH_CHANNELS.GITHUB_LOGIN_STATE, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.GITHUB_LOGIN_STATE, handler);
-	},
-	onUpdateState: (callback) => {
-		const handler = (_event: Electron.IpcRendererEvent, data: UpdateState) => callback(data);
-		ipcRenderer.on(PUSH_CHANNELS.UPDATE_STATE, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.UPDATE_STATE, handler);
-	},
-	onNotchMessage: (callback) => {
-		const handler = (_event: Electron.IpcRendererEvent, data: NotchMessage) => callback(data);
-		ipcRenderer.on(PUSH_CHANNELS.NOTCH_MESSAGE, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.NOTCH_MESSAGE, handler);
-	},
-	onRelayError: (callback) => {
-		const handler = (_event: Electron.IpcRendererEvent, data: string) => callback(data);
-		ipcRenderer.on(PUSH_CHANNELS.RELAY_ERROR, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.RELAY_ERROR, handler);
-	},
-	onNotchShow: (callback) => {
-		const handler = () => callback();
-		ipcRenderer.on(PUSH_CHANNELS.NOTCH_SHOW, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.NOTCH_SHOW, handler);
-	},
-	onNotchHide: (callback) => {
-		const handler = () => callback();
-		ipcRenderer.on(PUSH_CHANNELS.NOTCH_HIDE, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.NOTCH_HIDE, handler);
-	},
-	onNotchUpdate: (callback) => {
-		const handler = (_event: Electron.IpcRendererEvent, data: NotchMessage) => callback(data);
-		ipcRenderer.on(PUSH_CHANNELS.NOTCH_UPDATE, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.NOTCH_UPDATE, handler);
-	},
-	onNotchReopen: (callback) => {
-		const handler = () => callback();
-		ipcRenderer.on(PUSH_CHANNELS.NOTCH_REOPEN, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.NOTCH_REOPEN, handler);
-	},
-	onNotchCopyHovered: (callback) => {
-		const handler = () => callback();
-		ipcRenderer.on(PUSH_CHANNELS.NOTCH_COPY_HOVERED, handler);
-		return () => ipcRenderer.removeListener(PUSH_CHANNELS.NOTCH_COPY_HOVERED, handler);
-	},
+	onStateUpdate: (callback) => subscribe(PUSH_CHANNELS.STATE_UPDATE, callback),
+	onGitHubLoginState: (callback) => subscribe(PUSH_CHANNELS.GITHUB_LOGIN_STATE, callback),
+	onUpdateState: (callback) => subscribe(PUSH_CHANNELS.UPDATE_STATE, callback),
+	onNotchMessage: (callback) => subscribe(PUSH_CHANNELS.NOTCH_MESSAGE, callback),
+	onRelayError: (callback) => subscribe(PUSH_CHANNELS.RELAY_ERROR, callback),
+	onNotchShow: (callback) => subscribe(PUSH_CHANNELS.NOTCH_SHOW, callback),
+	onNotchHide: (callback) => subscribe(PUSH_CHANNELS.NOTCH_HIDE, callback),
+	onNotchUpdate: (callback) => subscribe(PUSH_CHANNELS.NOTCH_UPDATE, callback),
+	onNotchReopen: (callback) => subscribe(PUSH_CHANNELS.NOTCH_REOPEN, callback),
+	onNotchCopyHovered: (callback) => subscribe(PUSH_CHANNELS.NOTCH_COPY_HOVERED, callback),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', api);

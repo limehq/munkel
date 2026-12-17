@@ -127,7 +127,7 @@ class UpdateServiceImpl implements UpdateService {
 	}
 
 	check(): { ok: boolean } {
-		if (this.isDev || this.checking) return { ok: false };
+		if (this.disposed || this.isDev || this.checking) return { ok: false };
 		if (
 			this.phase === 'available' ||
 			this.phase === 'downloading' ||
@@ -150,13 +150,13 @@ class UpdateServiceImpl implements UpdateService {
 	}
 
 	install(): { ok: boolean } {
-		if (this.phase !== 'downloaded' || this.installing) return { ok: false };
+		if (this.disposed || this.phase !== 'downloaded' || this.installing) return { ok: false };
 		this.setPhase('confirm', { version: this.downloadedVersion });
 		return { ok: true };
 	}
 
 	confirmInstall(): { ok: boolean } {
-		if (this.phase !== 'confirm' || this.installing) return { ok: false };
+		if (this.disposed || this.phase !== 'confirm' || this.installing) return { ok: false };
 		this.installing = true;
 		try {
 			this.autoUpdater.quitAndInstall(false, true);
@@ -170,7 +170,7 @@ class UpdateServiceImpl implements UpdateService {
 	}
 
 	cancelInstall(): { ok: boolean } {
-		if (this.phase !== 'confirm' || this.installing) return { ok: false };
+		if (this.disposed || this.phase !== 'confirm' || this.installing) return { ok: false };
 		this.setPhase('downloaded', { version: this.downloadedVersion });
 		return { ok: true };
 	}
@@ -222,6 +222,7 @@ class UpdateServiceImpl implements UpdateService {
 	}
 
 	private setPhase(phase: UpdatePhase, extras: { version?: string; progress?: number; error?: string } = {}): void {
+		if (this.disposed) return;
 		this.phase = phase;
 		if (extras.error !== undefined) {
 			this.error = extras.error;

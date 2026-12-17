@@ -70,6 +70,24 @@ function asBufferSource(data: Uint8Array): BufferSource {
   return data as unknown as BufferSource;
 }
 
+async function encryptWithNonce(
+  plaintext: Uint8Array,
+  messageKey: CryptoKey,
+  nonce: Uint8Array,
+): Promise<Uint8Array> {
+  if (nonce.length !== 12) {
+    throw new CryptoError('AES-GCM nonce must be exactly 12 bytes');
+  }
+  try {
+    const ciphertext = new Uint8Array(
+      await crypto.subtle.encrypt({ name: 'AES-GCM', iv: asBufferSource(nonce) }, messageKey, asBufferSource(plaintext)),
+    );
+    return concatBytes(nonce, ciphertext);
+  } catch (err) {
+    throw new CryptoError('Failed to seal payload', err);
+  }
+}
+
 export async function seal(plaintext: string | Uint8Array, messageKey: CryptoKey): Promise<string> {
   const nonce = crypto.getRandomValues(new Uint8Array(12));
   return sealWithNonce(plaintext, messageKey, nonce);
@@ -80,29 +98,12 @@ export async function sealWithNonce(
   messageKey: CryptoKey,
   nonce: Uint8Array,
 ): Promise<string> {
-  if (nonce.length !== 12) {
-    throw new CryptoError('AES-GCM nonce must be exactly 12 bytes');
-  }
-  try {
-    const ciphertext = new Uint8Array(
-      await crypto.subtle.encrypt({ name: 'AES-GCM', iv: asBufferSource(nonce) }, messageKey, asBufferSource(toUint8Array(plaintext))),
-    );
-    return bytesToBase64(concatBytes(nonce, ciphertext));
-  } catch (err) {
-    throw new CryptoError('Failed to seal payload', err);
-  }
+  return bytesToBase64(await encryptWithNonce(toUint8Array(plaintext), messageKey, nonce));
 }
 
 export async function sealRaw(plaintext: Uint8Array, messageKey: CryptoKey): Promise<Uint8Array> {
   const nonce = crypto.getRandomValues(new Uint8Array(12));
-  try {
-    const ciphertext = new Uint8Array(
-      await crypto.subtle.encrypt({ name: 'AES-GCM', iv: asBufferSource(nonce) }, messageKey, asBufferSource(plaintext)),
-    );
-    return concatBytes(nonce, ciphertext);
-  } catch (err) {
-    throw new CryptoError('Failed to seal payload', err);
-  }
+  return encryptWithNonce(plaintext, messageKey, nonce);
 }
 
 export async function openRaw(payload: Uint8Array, messageKey: CryptoKey): Promise<Uint8Array> {
@@ -131,17 +132,6 @@ export async function open(payload: string, messageKey: CryptoKey): Promise<stri
     throw new CryptoError('Payload is not valid base64', err);
   }
 
-  if (combined.length < 12 + 16) {
-    throw new CryptoError('Payload is too short to contain a nonce and tag');
-  }
-
-  const nonce = combined.subarray(0, 12);
-  const ciphertextAndTag = combined.subarray(12);
-
-  try {
-    const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: asBufferSource(nonce) }, messageKey, asBufferSource(ciphertextAndTag));
-    return new TextDecoder().decode(plaintext);
-  } catch (err) {
-    throw new CryptoError('Failed to open payload (bad key or corrupted data)', err);
-  }
+  const plaintext = await openRaw(combined, messageKey);
+  return new TextDecoder().decode(plaintext);
 }

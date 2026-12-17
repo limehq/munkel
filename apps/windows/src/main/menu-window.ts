@@ -28,6 +28,7 @@ export function createMenuWindow(opts: { isDismissSuppressed?: () => boolean } =
 			preload: path.join(__dirname, 'preload.cjs'),
 			contextIsolation: true,
 			nodeIntegration: false,
+			sandbox: true,
 		},
 	});
 
@@ -105,8 +106,4 @@ export function showMenuWindow(win: BrowserWindow | null): void {
 
 	win.show();
 	win.focus();
-}
-
-export function hideMenuWindow(win: BrowserWindow | null): void {
-	win?.hide();
 }

@@ -2672,4 +2672,47 @@ describe('MenuWindow dev-only settings toggles (Plan 13 items 5–6)', () => {
 
 		expect(calls).toEqual([true, false]);
 	});
+
+	it('hotkey recorder allows Tab without preventDefault and stops Escape propagation so Settings stays open', async () => {
+		const menu = await renderMenuWithSettingsOpen();
+		const recorder = menu.root.findByProps({ 'data-testid': 'palette-hotkey-recorder' });
+
+		let tabPrevented = false;
+		await act(async () => {
+			recorder.props.onFocus();
+			recorder.props.onKeyDown({
+				key: 'Tab',
+				ctrlKey: false,
+				metaKey: false,
+				altKey: false,
+				shiftKey: false,
+				preventDefault: () => {
+					tabPrevented = true;
+				},
+				stopPropagation: () => {},
+				currentTarget: { blur: () => {} },
+			});
+		});
+		expect(tabPrevented).toBe(false);
+
+		let escapeStopped = false;
+		let blurred = false;
+		await act(async () => {
+			recorder.props.onKeyDown({
+				key: 'Escape',
+				preventDefault: () => {},
+				stopPropagation: () => {
+					escapeStopped = true;
+				},
+				currentTarget: {
+					blur: () => {
+						blurred = true;
+					},
+				},
+			});
+		});
+		expect(escapeStopped).toBe(true);
+		expect(blurred).toBe(true);
+		expect(menu.root.findAllByProps({ 'data-testid': 'palette-hotkey-recorder' })).toHaveLength(1);
+	});
 });

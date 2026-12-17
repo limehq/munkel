@@ -619,6 +619,5 @@ process.
 - [`PRIVACY.md`](../PRIVACY.md) — what data exists and for how long.
 - [`docs/ACCESSIBILITY.md`](ACCESSIBILITY.md) — accessibility of the website, macOS app, and Windows app.
 - [`docs/INTERNATIONALIZATION.md`](INTERNATIONALIZATION.md) — i18n status.
-- [`CONTEXT.md`](../CONTEXT.md) — pure domain glossary.
 - [`docs/adr/`](adr/) — Architecture Decision Records (`0001`–`0005`).
 - [`RELEASING.md`](../RELEASING.md) — release and deploy process.

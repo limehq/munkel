@@ -4,6 +4,7 @@ import { formatSkippedImages } from '../shared/send-result';
 import { memberLabel } from '../shared/member-label';
 import type { ControlGroupInfo, ControlRequest, ControlResponse } from '@munkel/shared-wire/control';
 import type { SendResult } from './group-session';
+import { isSafeLocalImagePath } from './image-album-send';
 
 export interface ControlAppState {
 	getState(): { circles: CircleState[] };
@@ -150,6 +151,9 @@ export function buildControlHandler(
 	appState: ControlAppState,
 ): (request: ControlRequest) => Promise<ControlResponse> {
 	return async (request) => {
+		if (!request || typeof request !== 'object') {
+			return { ok: false, error: 'Invalid request' };
+		}
 		switch (request.action) {
 			case 'groups': {
 				const circles = appState.getState().circles;
@@ -157,6 +161,21 @@ export function buildControlHandler(
 			}
 
 			case 'send': {
+				if (request.group !== undefined && typeof request.group !== 'string') {
+					return { ok: false, error: 'Invalid group' };
+				}
+				if (request.to !== undefined && typeof request.to !== 'string') {
+					return { ok: false, error: 'Invalid recipient' };
+				}
+				if (request.text !== undefined && typeof request.text !== 'string') {
+					return { ok: false, error: 'Invalid text' };
+				}
+				if (
+					request.imagePaths !== undefined &&
+					(!Array.isArray(request.imagePaths) || request.imagePaths.some((p) => typeof p !== 'string'))
+				) {
+					return { ok: false, error: 'Invalid imagePaths' };
+				}
 				if (request.imagePaths && request.imagePaths.length > 0) {
 					if (request.imagePaths.length > MAX_IMAGES_PER_MESSAGE) {
 						return {
@@ -165,12 +184,18 @@ export function buildControlHandler(
 						};
 					}
 
-					for (const path of request.imagePaths) {
-						const ext = imageExtension(path);
+					for (const filePath of request.imagePaths) {
+						if (!isSafeLocalImagePath(filePath)) {
+							return {
+								ok: false,
+								error: `Invalid image path: ${filePath}`,
+							};
+						}
+						const ext = imageExtension(filePath);
 						if (!SUPPORTED_IMAGE_EXTENSIONS.has(ext)) {
 							return {
 								ok: false,
-								error: `Unsupported image format: ${path} — use ${[...SUPPORTED_IMAGE_EXTENSIONS].join(', ')}`,
+								error: `Unsupported image format: ${filePath} — use ${[...SUPPORTED_IMAGE_EXTENSIONS].join(', ')}`,
 							};
 						}
 					}

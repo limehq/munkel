@@ -3246,7 +3246,7 @@ describe('NotchWidget M3 parity and hardening', () => {
 		});
 	});
 
-	it('does not prefetch fetchFullImage automatically when an own image message arrives', async () => {
+	it('prefetches fetchFullImage automatically when an own image message arrives', async () => {
 		let fetchCalls = 0;
 		electronApi.fetchFullImage = () => {
 			fetchCalls += 1;
@@ -3266,7 +3266,7 @@ describe('NotchWidget M3 parity and hardening', () => {
 			await Promise.resolve();
 		});
 
-		expect(fetchCalls).toBe(0);
+		expect(fetchCalls).toBe(1);
 
 		await act(async () => {
 			root.unmount();

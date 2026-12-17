@@ -20,14 +20,10 @@ describe('isGitHubLoginActive', () => {
 });
 
 describe('isDismissSuppressed', () => {
-	const base = { pickerOpen: false, githubLoginActive: false, devToolsOpen: false, isDev: false };
+	const base = { githubLoginActive: false, devToolsOpen: false, isDev: false };
 
 	it('does not suppress by default', () => {
 		expect(isDismissSuppressed(base)).toBe(false);
-	});
-
-	it('suppresses while the native picker is open', () => {
-		expect(isDismissSuppressed({ ...base, pickerOpen: true })).toBe(true);
 	});
 
 	it('suppresses while a GitHub login is active', () => {

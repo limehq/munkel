@@ -1,6 +1,6 @@
 export const MAX_AVATAR_BYTES = 20_480;
 export const MAX_DECODED_PIXELS = 256;
-export const MAX_ENCODED_PIXELS = 128;
+const MAX_ENCODED_PIXELS = 128;
 
 const JPEG_QUALITIES = [80, 60, 40] as const;
 const DOWNSCALE_FACTOR = 0.75;

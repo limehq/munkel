@@ -1,7 +1,7 @@
 import { normalizeCircleCode } from '../core';
 import { IdentityStore } from './identity-store';
 import { GroupSession, type GroupSessionCallbacks, type SendResult } from './group-session';
-import type { CircleState, IdentityState, NotchMessage, PresenceStatus, SendSource, StateUpdate } from '../shared/types';
+import type { IdentityState, NotchMessage, PresenceStatus, SendSource, StateUpdate } from '../shared/types';
 import { normalizeSafeImageMime, type SafeImageMime } from '../shared/image-mime';
 
 const DEFAULT_RELAY_URL = process.env.MUNKEL_RELAY_URL ?? 'wss://relay.munkel.app';

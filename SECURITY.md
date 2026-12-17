@@ -19,10 +19,8 @@ Release artifacts are currently **unsigned**, and publisher verification is
 the installer, only that it matches the feed. **Trust boundary:** anyone who
 can alter both the release feed and the installer — for example by
 compromising the publishing repository or breaking HTTPS to GitHub Releases
-— could cause the app to install a different binary. This is a deliberate
-decision ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)),
-not an oversight; Authenticode signing is tracked in
-[#60](https://github.com/rodgi040/munkel/issues/60).
+— could cause the app to install a different binary. This is a deliberate decision ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)),
+not an oversight; Authenticode signing is tracked separately.
 
 ## Reporting a vulnerability
 

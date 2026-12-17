@@ -1,14 +1,15 @@
 import { EventEmitter } from 'node:events';
 import WebSocket from 'ws';
 import type { ClientMessage, ServerMessage } from '../core';
+import { sanitizeForLog } from './logger';
 
 const PING_INTERVAL_MS = 30_000;
 const PONG_TIMEOUT_MS = PING_INTERVAL_MS * 2;
 export const MAX_INBOUND_FRAME_BYTES = 64 * 1024;
 
-export type WebSocketConstructor = new (url: string, options: WebSocket.ClientOptions) => WebSocket;
+type WebSocketConstructor = new (url: string, options: WebSocket.ClientOptions) => WebSocket;
 
-export function createRelayWebSocket(
+function createRelayWebSocket(
 	url: string,
 	WebSocketCtor: WebSocketConstructor = WebSocket,
 ): WebSocket {
@@ -110,7 +111,7 @@ export class RelayClient extends EventEmitter {
 			});
 
 			socket.on('close', (code?: number, reason?: Buffer) => {
-				const closeInfo = { code, reason: reason?.toString() };
+				const closeInfo = { code, reason: reason !== undefined ? sanitizeForLog(reason.toString()) : undefined };
 				this.log('close', { groupId: this.groupId, ...closeInfo });
 				this.handleConnectionLost(socket, closeInfo);
 			});
@@ -215,7 +216,7 @@ export class RelayClient extends EventEmitter {
 			}
 			this.emit('frame', frame);
 		} catch (err) {
-			this.emit('error', err instanceof Error ? err : new Error(`Invalid frame: ${text}`));
+			this.emit('error', err instanceof Error ? err : new Error('Invalid frame'));
 		}
 	}
 }

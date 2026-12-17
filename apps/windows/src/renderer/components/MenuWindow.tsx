@@ -7,13 +7,12 @@ import { acceleratorFromKeyboardEvent } from '../lib/hotkey-recorder';
 import { generateWordCode } from '../lib/word-codes';
 import { DEFAULT_PALETTE_HOTKEY, formatAcceleratorLabel } from '../../shared/accelerator';
 import { MAX_MESSAGE_CHARS, clampMessageText } from '@munkel/shared-wire/message-limits';
+import { MAX_IMAGES_PER_MESSAGE } from '@munkel/shared-wire/wire-constants';
 import { formatSkippedImages } from '../../shared/send-result';
 import { memberLabel } from '../../shared/member-label';
 import type { CircleState, DisplayInfo, GitHubLoginState, IdentityState, Member, PresenceStatus, UpdateState } from '../../shared/types';
 
 export const CODE_COPY_FEEDBACK_MS = 1_500;
-
-const MAX_IMAGES_PER_MESSAGE = 8;
 
 function formatIpcError(err: unknown, fallback: string): string {
 	if (!(err instanceof Error)) return fallback;
@@ -73,6 +72,7 @@ export default function MenuWindow() {
 	const [recipients, setRecipients] = useState<Record<string, string>>({});
 	const [sendErrors, setSendErrors] = useState<Record<string, string>>({});
 	const [imageAttachments, setImageAttachments] = useState<Record<string, string[]>>({});
+	const channelComposeEpochRef = useRef<Record<string, number>>({});
 	const sendingCirclesRef = useRef(new Set<string>());
 	const lastSavedNameRef = useRef(state.identity?.displayName ?? '');
 	const inFlightNameRef = useRef<string | null>(null);
@@ -155,7 +155,11 @@ export default function MenuWindow() {
 	function handleHotkeyRecorderKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
 		if (e.key === 'Escape') {
 			e.preventDefault();
+			e.stopPropagation?.();
 			e.currentTarget.blur();
+			return;
+		}
+		if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
 			return;
 		}
 		e.preventDefault();
@@ -345,10 +349,28 @@ export default function MenuWindow() {
 		}
 	}
 
+	function bumpChannelComposeEpoch(code: string): number {
+		const next = (channelComposeEpochRef.current[code] ?? 0) + 1;
+		channelComposeEpochRef.current[code] = next;
+		return next;
+	}
+
 	async function handleLeave(code: string) {
 		setLeaveError(null);
+		bumpChannelComposeEpoch(code);
 		try {
 			await leaveCircle(code);
+			const pathsToDiscard = imageAttachments[code] ?? [];
+			for (const imgPath of pathsToDiscard) {
+				void window.electronAPI?.discardClipboardImage?.(imgPath);
+			}
+			if (pathsToDiscard.length > 0) {
+				setImageAttachments((prev) => {
+					const next = { ...prev };
+					delete next[code];
+					return next;
+				});
+			}
 		} catch (err) {
 			setLeaveError(formatIpcError(err, 'Failed to leave channel.'));
 		}
@@ -365,6 +387,7 @@ export default function MenuWindow() {
 			if (images.length > 0) {
 				const result = await sendImages(code, images, text, to);
 				if (result.ok) {
+					bumpChannelComposeEpoch(code);
 					setMessages((prev) => ({ ...prev, [code]: '' }));
 					setImageAttachments((prev) => ({ ...prev, [code]: [] }));
 					setSendErrors((prev) => ({
@@ -380,6 +403,7 @@ export default function MenuWindow() {
 			} else {
 				const result = await sendChat(code, text, to);
 				if (result.ok) {
+					bumpChannelComposeEpoch(code);
 					setMessages((prev) => ({ ...prev, [code]: '' }));
 					setImageAttachments((prev) => ({ ...prev, [code]: [] }));
 					setSendErrors((prev) => ({ ...prev, [code]: '' }));
@@ -427,9 +451,14 @@ export default function MenuWindow() {
 		const fallbackText = e.clipboardData?.getData('text/plain') ?? '';
 		const selStart = e.currentTarget?.selectionStart ?? null;
 		const selEnd = e.currentTarget?.selectionEnd ?? selStart;
+		const epoch = channelComposeEpochRef.current[code] ?? 0;
 		e.preventDefault();
 		const path = await pasteClipboardImage();
 		if (path) {
+			if ((channelComposeEpochRef.current[code] ?? 0) !== epoch) {
+				void window.electronAPI?.discardClipboardImage?.(path);
+				return;
+			}
 			setImageAttachments((prev) => ({
 				...prev,
 				[code]: [...(prev[code] ?? []), path].slice(0, MAX_IMAGES_PER_MESSAGE),
@@ -1237,7 +1266,7 @@ function CircleSection({
 				<div className="image-attachments">
 					{imagePaths.map((path, i) => (
 						<span key={`${path}-${i}`} className="image-attachment-chip">
-							{path.split(/[/\\]/).pop()}
+							<span>{path.split(/[/\\]/).pop()}</span>
 							<button
 								className="icon-button"
 								onClick={() => onRemoveImage(i)}

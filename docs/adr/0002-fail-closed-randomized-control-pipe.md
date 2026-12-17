@@ -19,4 +19,4 @@ Make `readControlPipeName()` fail closed by returning `string | null` (returning
 ## Consequences
 
 - `control.pipe` lives in the user-private config directory (`%LOCALAPPDATA%\Munkel\control.pipe` on Windows; `$XDG_CONFIG_HOME/munkel/control.pipe` with `0o700`/`0o600` on POSIX) and is the sole discovery mechanism when `MUNKEL_PIPE` is unset.
-- On Windows, named-pipe namespace enumeration by same-user processes remains governed by Windows default profile/libuv security descriptors; cross-user DACL isolation remains a manual Windows verification gate (`rodgi040/munkel#53`/`rodgi040/munkel#69`).
+- On Windows, named-pipe namespace enumeration by same-user processes remains governed by Windows default profile/libuv security descriptors; cross-user DACL isolation remains a manual Windows verification gate.

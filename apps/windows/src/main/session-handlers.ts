@@ -1,6 +1,7 @@
 import type {
 	BrowserWindow,
 	IpcMain,
+	IpcMainInvokeEvent,
 	NativeImage,
 	OpenDialogOptions,
 	OpenDialogReturnValue,
@@ -25,6 +26,7 @@ import {
 	sweepClipboardTempFiles,
 } from './clipboard-image-save';
 import { IPC_CHANNELS } from '../shared/ipc-channels';
+import { isSafeLocalImagePath } from './image-album-send';
 
 const MAX_AVATAR_DATA_CHARS = 32 * 1024;
 
@@ -78,6 +80,11 @@ function isPresenceStatus(value: unknown): value is PresenceStatus {
 	return value === 'online' || value === 'dnd' || value === 'away';
 }
 
+export function isMainFrameSender(event: Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>): boolean {
+	if (!event.senderFrame) return true;
+	return event.senderFrame === event.sender.mainFrame;
+}
+
 export interface SessionHandlerOptions {
 	isImagePasteSender?: (sender: WebContents) => boolean;
 	isMenuSender?: (sender: WebContents) => boolean;
@@ -126,39 +133,60 @@ export function registerSessionHandlers(
 
 	void sweepClipboardTempFiles({ tmpdir: () => os.tmpdir(), join: path.join, readdir, stat, lstat, unlink, rmdir });
 
-	ipcMainImpl.handle(IPC_CHANNELS.JOIN_CIRCLE, async (event, code: string, relayUrl?: string) => {
-		if (!isMenuSender(event.sender)) {
+	ipcMainImpl.handle(IPC_CHANNELS.JOIN_CIRCLE, async (event, code: unknown, relayUrl?: unknown) => {
+		if (!isMainFrameSender(event) || !isMenuSender(event.sender)) {
 			console.warn('[munkel] rejected join-circle from unauthorized sender');
+			return;
+		}
+		if (typeof code !== 'string' || (relayUrl !== undefined && typeof relayUrl !== 'string')) {
 			return;
 		}
 		await appState.joinCircle(code, relayUrl);
 	});
 
-	ipcMainImpl.handle(IPC_CHANNELS.LEAVE_CIRCLE, async (event, code: string) => {
-		if (!isMenuSender(event.sender)) {
+	ipcMainImpl.handle(IPC_CHANNELS.LEAVE_CIRCLE, async (event, code: unknown) => {
+		if (!isMainFrameSender(event) || !isMenuSender(event.sender)) {
 			console.warn('[munkel] rejected leave-circle from unauthorized sender');
+			return;
+		}
+		if (typeof code !== 'string') {
 			return;
 		}
 		await appState.leaveCircle(code);
 	});
 
-	ipcMainImpl.handle(IPC_CHANNELS.SEND_CHAT, async (event, code: string, text: string, to?: string) => {
-		if (!isAppWindowSender(event.sender)) {
+	ipcMainImpl.handle(IPC_CHANNELS.SEND_CHAT, async (event, code: unknown, text: unknown, to?: unknown) => {
+		if (!isMainFrameSender(event) || !isAppWindowSender(event.sender)) {
 			console.warn('[munkel] rejected send-chat from unauthorized sender');
 			return { ok: false, error: 'Not allowed from this window' };
+		}
+		if (typeof code !== 'string' || typeof text !== 'string' || (to !== undefined && typeof to !== 'string')) {
+			return { ok: false, error: 'Invalid arguments' };
 		}
 		const source = isNotchSender(event.sender) ? 'notch-reply' : 'gui';
 		return appState.sendChat(code, text, to, source);
 	});
 
-	ipcMainImpl.handle(IPC_CHANNELS.SEND_IMAGES, async (event, code: string, paths: string[], caption: string, to?: string) => {
-		if (!isImagePasteSender(event.sender)) {
+	ipcMainImpl.handle(IPC_CHANNELS.SEND_IMAGES, async (event, code: unknown, paths: unknown, caption: unknown, to?: unknown) => {
+		if (!isMainFrameSender(event) || !isImagePasteSender(event.sender)) {
 			console.warn('[munkel] rejected send-images from unauthorized sender');
 			return { ok: false, error: 'Not allowed from this window' };
 		}
-		const result = await appState.sendImages(code, paths, caption, to, 'gui');
+		if (
+			typeof code !== 'string' ||
+			!Array.isArray(paths) ||
+			typeof caption !== 'string' ||
+			(to !== undefined && typeof to !== 'string')
+		) {
+			return { ok: false, error: 'Invalid arguments' };
+		}
+		if (paths.some((p) => !isSafeLocalImagePath(p))) {
+			return { ok: false, error: 'Invalid image path' };
+		}
+		const safePaths = paths as string[];
+		const result = await appState.sendImages(code, safePaths, caption, to, 'gui');
 		if (result.ok) {
-			await cleanupClipboardTempPaths(paths, ownedClipboardTempPaths, {
+			await cleanupClipboardTempPaths(safePaths, ownedClipboardTempPaths, {
 				unlink,
 				rootDirs: () => clipboardTempDir.dirs(),
 				resolve: path.resolve,
@@ -169,7 +197,7 @@ export function registerSessionHandlers(
 	});
 
 	ipcMainImpl.handle(IPC_CHANNELS.UPDATE_PROFILE, async (event, displayName: unknown, avatar?: unknown) => {
-		if (!isMenuSender(event.sender)) {
+		if (!isMainFrameSender(event) || !isMenuSender(event.sender)) {
 			console.warn('[munkel] rejected update-profile from unauthorized sender');
 			return;
 		}
@@ -186,7 +214,7 @@ export function registerSessionHandlers(
 	});
 
 	ipcMainImpl.handle(IPC_CHANNELS.SET_PRESENCE_STATUS, async (event, status: unknown) => {
-		if (!isMenuSender(event.sender)) {
+		if (!isMainFrameSender(event) || !isMenuSender(event.sender)) {
 			console.warn('[munkel] rejected set-presence-status from unauthorized sender');
 			return;
 		}
@@ -197,16 +225,19 @@ export function registerSessionHandlers(
 		presenceMonitor.chooseStatus(status);
 	});
 
-	ipcMainImpl.handle(IPC_CHANNELS.SET_RELAY_URL, async (event, code: string, relayUrl: string) => {
-		if (!isMenuSender(event.sender)) {
+	ipcMainImpl.handle(IPC_CHANNELS.SET_RELAY_URL, async (event, code: unknown, relayUrl: unknown) => {
+		if (!isMainFrameSender(event) || !isMenuSender(event.sender)) {
 			console.warn('[munkel] rejected set-relay-url from unauthorized sender');
+			return;
+		}
+		if (typeof code !== 'string' || typeof relayUrl !== 'string') {
 			return;
 		}
 		await appState.setRelayUrl(code, relayUrl);
 	});
 
 	ipcMainImpl.handle(IPC_CHANNELS.GET_STATE, async (event) => {
-		if (!isAppWindowSender(event.sender)) {
+		if (!isMainFrameSender(event) || !isAppWindowSender(event.sender)) {
 			console.warn('[munkel] rejected get-state from unauthorized sender');
 			throw new Error('Not allowed from this window');
 		}
@@ -214,7 +245,7 @@ export function registerSessionHandlers(
 	});
 
 	ipcMainImpl.handle(IPC_CHANNELS.SELECT_IMAGES, async (event) => {
-		if (!isImagePasteSender(event.sender)) {
+		if (!isMainFrameSender(event) || !isImagePasteSender(event.sender)) {
 			console.warn('[munkel] rejected select-images from unauthorized sender');
 			return undefined;
 		}
@@ -229,7 +260,7 @@ export function registerSessionHandlers(
 	});
 
 	ipcMainImpl.handle(IPC_CHANNELS.SAVE_CLIPBOARD_IMAGE, async (event) => {
-		if (!isImagePasteSender(event.sender)) {
+		if (!isMainFrameSender(event) || !isImagePasteSender(event.sender)) {
 			console.warn('[munkel] rejected save-clipboard-image from unauthorized sender');
 			return null;
 		}
@@ -244,7 +275,7 @@ export function registerSessionHandlers(
 	});
 
 	ipcMainImpl.handle(IPC_CHANNELS.DISCARD_CLIPBOARD_IMAGE, async (event, filePath: unknown) => {
-		if (!isImagePasteSender(event.sender)) {
+		if (!isMainFrameSender(event) || !isImagePasteSender(event.sender)) {
 			console.warn('[munkel] rejected discard-clipboard-image from unauthorized sender');
 			return false;
 		}
@@ -260,17 +291,20 @@ export function registerSessionHandlers(
 	});
 
 	ipcMainImpl.handle(IPC_CHANNELS.GITHUB_LOGOUT, async (event) => {
-		if (!isMenuSender(event.sender)) {
+		if (!isMainFrameSender(event) || !isMenuSender(event.sender)) {
 			console.warn('[munkel] rejected github-logout from unauthorized sender');
 			return;
 		}
 		githubLoginService.logoutGitHub();
 	});
 
-	ipcMainImpl.handle(IPC_CHANNELS.FETCH_FULL_IMAGE, async (event, code: string, r2Key: string) => {
-		if (!isAppWindowSender(event.sender)) {
+	ipcMainImpl.handle(IPC_CHANNELS.FETCH_FULL_IMAGE, async (event, code: unknown, r2Key: unknown) => {
+		if (!isMainFrameSender(event) || !isAppWindowSender(event.sender)) {
 			console.warn('[munkel] rejected fetch-full-image from unauthorized sender');
 			return { ok: false, error: 'Not allowed from this window' };
+		}
+		if (typeof code !== 'string' || typeof r2Key !== 'string') {
+			return { ok: false, error: 'Invalid arguments' };
 		}
 		const result = await appState.fetchFullImage(code, r2Key);
 		if (!result.ok) return result;

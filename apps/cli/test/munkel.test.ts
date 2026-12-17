@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import net from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -675,5 +676,140 @@ test.if(process.platform === "win32")(
     expect(exitCode).toBe(0)
     expect(stderr).toContain("starting the Munkel app")
     expect(stdout).toContain("blue-table-42")
+  },
+)
+
+test("MUNKEL_PIPE surfaces invalid JSON instead of triggering auto-launch", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "munkel-cli-badjson-"))
+  tempDirs.push(dir)
+  const pipePath =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\munkel-cli-badjson-${process.pid}-${Math.random().toString(36).slice(2)}`
+      : join(dir, "control.sock")
+
+  const server = net.createServer((socket) => {
+    socket.on("data", () => {
+      socket.write("not-valid-json\n")
+      socket.end()
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(pipePath, resolve))
+  stopFakeApp = () => {
+    server.close()
+  }
+
+  const env = { ...process.env }
+  delete env.MUNKEL_SOCKET
+  env.MUNKEL_PIPE = pipePath
+  env.MUNKEL_LAUNCH_CMD = "exit 99"
+
+  const proc = Bun.spawn(["bun", cliPath, "channels"], {
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+
+  expect(exitCode).toBe(1)
+  expect(stderr).toContain("No valid response from the app")
+  expect(stderr).not.toContain("starting the Munkel app")
+  expect(stdout).toBe("")
+})
+
+test.if(process.platform === "win32")(
+  "Windows launchApp spawns %LOCALAPPDATA%\\Programs\\Munkel\\Munkel.exe detached without awaiting exit",
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), "munkel-cli-win-launch-"))
+    tempDirs.push(dir)
+    const pipePath = `\\\\.\\pipe\\munkel-cli-win-launch-${process.pid}-${Math.random().toString(36).slice(2)}`
+    const pidFile = join(dir, "fake-app.pid")
+    fakeAppPidFiles.push(pidFile)
+    const fakeAppSrc = join(dir, "fake-munkel.ts")
+    const exeDir = join(dir, "Programs", "Munkel")
+    await mkdir(exeDir, { recursive: true })
+    const exePath = join(exeDir, "Munkel.exe")
+    const transportPath = fileURLToPath(new URL("../../../packages/shared-wire/src/transport.ts", import.meta.url))
+    const controlPath = fileURLToPath(new URL("../../../packages/shared-wire/src/control.ts", import.meta.url))
+
+    await Bun.write(
+      fakeAppSrc,
+      [
+        "import { writeFileSync } from 'node:fs'",
+        `import { createControlServer } from ${JSON.stringify(transportPath)}`,
+        `import { writeControlPipeName } from ${JSON.stringify(controlPath)}`,
+        `writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))`,
+        "let server",
+        `server = await createControlServer(${JSON.stringify(pipePath)}, async () => {`,
+        "  setImmediate(() => { void server.close().then(() => process.exit(0)) })",
+        "  return { ok: true, groups: [{ code: 'green-room-7', connected: true, members: ['Sam'] }] }",
+        "})",
+        `writeControlPipeName(${JSON.stringify(pipePath)})`,
+        "setTimeout(() => process.exit(0), 10000).unref()",
+      ].join("\n"),
+    )
+
+    const compileProc = Bun.spawn(["bun", "build", "--compile", fakeAppSrc, "--outfile", exePath], {
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const compileExit = await compileProc.exited
+    expect(compileExit).toBe(0)
+
+    const env = { ...process.env }
+    delete env.MUNKEL_SOCKET
+    delete env.MUNKEL_PIPE
+    delete env.MUNKEL_LAUNCH_CMD
+    delete env.MUNKEL_EXE
+    env.LOCALAPPDATA = dir
+
+    const proc = Bun.spawn(["bun", cliPath, "channels"], {
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ])
+
+    expect(exitCode).toBe(0)
+    expect(stderr).toContain("starting the Munkel app")
+    expect(stdout).toContain("green-room-7")
+  },
+)
+
+test.if(process.platform === "win32")(
+  "Windows launchApp surfaces spawn error when MUNKEL_EXE does not exist",
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), "munkel-cli-win-missing-"))
+    tempDirs.push(dir)
+
+    const env = { ...process.env }
+    delete env.MUNKEL_SOCKET
+    delete env.MUNKEL_PIPE
+    delete env.MUNKEL_LAUNCH_CMD
+    env.LOCALAPPDATA = dir
+    env.MUNKEL_EXE = join(dir, "does-not-exist", "Munkel.exe")
+
+    const proc = Bun.spawn(["bun", cliPath, "channels"], {
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ])
+
+    expect(exitCode).toBe(1)
+    expect(stderr).toContain("couldn't start the Munkel app")
+    expect(stderr).toContain("MUNKEL_EXE")
+    expect(stdout).toBe("")
   },
 )

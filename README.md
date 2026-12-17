@@ -6,12 +6,12 @@
 
 **Alternative (portable):** download the Windows zip artifact, extract it, and run `Munkel.exe` directly.
 
-Fork beta builds are currently unsigned and do not verify publisher identity
+Windows builds are currently unsigned and do not verify publisher identity
 on update — see [SECURITY.md](SECURITY.md). Windows SmartScreen or Defender
 may show an "Unknown publisher" warning on first install; click `More info`
 and then `Run anyway`. Auto-updates still check integrity against the GitHub
 Releases feed, but they do not prove the installer came from a signed
-publisher ([#60](https://github.com/rodgi040/munkel/issues/60)).
+publisher ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)).
 
 [![CI](https://github.com/limehq/munkel/actions/workflows/ci.yml/badge.svg)](https://github.com/limehq/munkel/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/limehq/munkel/actions/workflows/codeql.yml/badge.svg)](https://github.com/limehq/munkel/actions/workflows/codeql.yml)
@@ -83,7 +83,7 @@ bun run build
 open apps/macos/.build/Munkel.app
 ```
 
-The Windows client can be built from the integration branch with
+The Windows client can be built from source with
 `bunx turbo build --filter=@munkel/windows`; see `apps/windows/README.md` for
 dev mode. It supports channels (`word-word-NN`), text chat, image albums,
 clickable `https?://` URLs, incoming GIF playback, multi-monitor Preferred Display,
@@ -366,7 +366,6 @@ bun scripts/dev-send.ts blue-table-42 Alex "coffee?"
 ## Project health
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Domain glossary](CONTEXT.md)
 - [Architecture decisions](docs/adr/)
 - [Roadmap](ROADMAP.md)
 - [Governance](GOVERNANCE.md)

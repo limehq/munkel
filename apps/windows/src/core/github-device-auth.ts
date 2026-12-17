@@ -13,7 +13,7 @@ export interface GitHubDeviceCodeGrant {
 	intervalMs: number;
 }
 
-export interface GitHubUser {
+interface GitHubUser {
 	login: string;
 	name?: string;
 	avatarUrl?: string;
@@ -46,6 +46,7 @@ const GITHUB_ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const GITHUB_USER_URL = 'https://api.github.com/user';
 const MAX_AVATAR_RESPONSE_BYTES = 2 * 1024 * 1024;
 const AVATAR_FETCH_TIMEOUT_MS = 10_000;
+const JSON_FETCH_TIMEOUT_MS = 15_000;
 
 export class GitHubDeviceAuth {
 	private readonly clientID: string;
@@ -239,32 +240,43 @@ export class GitHubDeviceAuth {
 		});
 	}
 
-	private async sendJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
+	private async sendJson(
+		url: string,
+		init: RequestInit,
+		timeoutMs: number = JSON_FETCH_TIMEOUT_MS,
+	): Promise<Record<string, unknown>> {
 		const headers = new Headers(init.headers);
 		headers.set('User-Agent', 'munkel');
 
-		const response = await this.fetchImpl(url, {
-			...init,
-			cache: 'no-store',
-			headers,
-		});
-
-		if (!response.ok) {
-			throw new GitHubAuthErrorResponse('http', response.status);
-		}
-
-		let json: unknown;
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
 		try {
-			json = await response.json();
-		} catch {
-			throw new GitHubAuthErrorResponse('malformed');
-		}
+			const response = await this.fetchImpl(url, {
+				...init,
+				cache: 'no-store',
+				headers,
+				signal: init.signal ? AbortSignal.any([init.signal, controller.signal]) : controller.signal,
+			});
 
-		if (!json || typeof json !== 'object' || Array.isArray(json)) {
-			throw new GitHubAuthErrorResponse('malformed');
-		}
+			if (!response.ok) {
+				throw new GitHubAuthErrorResponse('http', response.status);
+			}
 
-		return json as Record<string, unknown>;
+			let json: unknown;
+			try {
+				json = await response.json();
+			} catch {
+				throw new GitHubAuthErrorResponse('malformed');
+			}
+
+			if (!json || typeof json !== 'object' || Array.isArray(json)) {
+				throw new GitHubAuthErrorResponse('malformed');
+			}
+
+			return json as Record<string, unknown>;
+		} finally {
+			clearTimeout(timer);
+		}
 	}
 
 	private throwOnTopLevelError(

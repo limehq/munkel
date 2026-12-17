@@ -1003,4 +1003,79 @@ describe('useNotchLifecycle', () => {
 		expect(result.current.newest?.id).toBe(incomingId);
 		expect(result.current.phase).toBe('full');
 	});
+
+	it('StrictMode double-invoke keeps a silent message in peek phase (never full)', async () => {
+		let latest!: ReturnType<typeof useNotchLifecycle>;
+		function Probe() {
+			latest = useNotchLifecycle();
+			return null;
+		}
+		const root = create(
+			React.createElement(React.StrictMode, null, React.createElement(Probe)),
+		);
+
+		await act(async () => {
+			latest.onNotchMessage(makeMessage({ text: 'quiet', silent: true }));
+		});
+		expect(latest.phase).toBe('peek');
+
+		await act(async () => {
+			timers.advance(NOTCH_PEEK_MS);
+		});
+		expect(latest.phase).toBe('retracted');
+
+		await act(async () => {
+			root.unmount();
+		});
+	});
+
+	it('copyText and onNotchReopen mark interacted so unread stays false, and writeText rejection is caught', async () => {
+		const originalClipboard = navigator.clipboard;
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: {
+				writeText: () => Promise.reject(new Error('unfocused')),
+			},
+		});
+
+		try {
+			let reopenCallback: (() => void) | null = null;
+			electronApi.onNotchReopen = (cb: () => void) => {
+				reopenCallback = cb;
+				return () => {};
+			};
+			const { result } = renderHook(useNotchLifecycle);
+			await act(async () => {
+				result.current.onNotchMessage(makeMessage({ text: 'copy me' }));
+			});
+			expect(result.current.phase).toBe('full');
+
+			await act(async () => {
+				result.current.copyText(result.current.newest!);
+				await Promise.resolve();
+			});
+
+			await act(async () => {
+				timers.advance(NOTCH_RETRACT_AT_MS);
+			});
+			expect(result.current.phase).toBe('retracted');
+			expect(result.current.unread).toBe(false);
+
+			await act(async () => {
+				result.current.onNotchMessage(makeMessage({ text: 'reopen me' }));
+			});
+			await act(async () => {
+				reopenCallback?.();
+			});
+			await act(async () => {
+				timers.advance(NOTCH_RETRACT_AT_MS);
+			});
+			expect(result.current.unread).toBe(false);
+		} finally {
+			Object.defineProperty(navigator, 'clipboard', {
+				configurable: true,
+				value: originalClipboard,
+			});
+		}
+	});
 });

@@ -412,4 +412,37 @@ describe('GitHubDeviceAuth', () => {
 			await expect(pending).rejects.toThrow('aborted');
 		});
 	});
+
+	describe('sendJson timeout', () => {
+		let timers: FakeTimers | null = null;
+
+		afterEach(() => {
+			timers?.restore();
+			timers = null;
+		});
+
+		it('aborts the request when the 15s timeout fires', async () => {
+			timers = new FakeTimers();
+			timers.install();
+			let capturedSignal: AbortSignal | undefined;
+			const auth = new GitHubDeviceAuth({
+				fetch: ((_input: string | URL | Request, init?: RequestInit) => {
+					capturedSignal = init?.signal ?? undefined;
+					return new Promise<Response>((_resolve, reject) => {
+						init?.signal?.addEventListener('abort', () => {
+							reject(new Error('aborted'));
+						});
+					});
+				}) as typeof fetch,
+			});
+
+			const pending = auth.fetchUser('gho_abc');
+			expect(capturedSignal).toBeDefined();
+			expect(capturedSignal!.aborted).toBe(false);
+
+			timers.advance(15_000);
+			expect(capturedSignal!.aborted).toBe(true);
+			await expect(pending).rejects.toThrow('aborted');
+		});
+	});
 });

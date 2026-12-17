@@ -357,4 +357,36 @@ describe('RelayClient', () => {
 		expect(captured[0].url).toBe('wss://relay.example.com/ws?group=abc123&member=member-1');
 		expect(captured[0].options).toEqual({ maxPayload: MAX_INBOUND_FRAME_BYTES });
 	});
+
+	test('sanitizeForLog strips control characters and bounds length', async () => {
+		const { sanitizeForLog } = await import('../logger');
+		expect(sanitizeForLog('bad\r\ncode\x00\x1f\x7fhere')).toBe('bad  code   here');
+		expect(sanitizeForLog('a'.repeat(250), 10)).toBe('aaaaaaaaaa…');
+	});
+
+	test('does not embed raw untrusted frame text when JSON.parse throws a non-Error', () => {
+		const factory = createFactory();
+		client = new RelayClient('wss://relay.example.com', 'group', 'member', {
+			createWebSocket: factory,
+		});
+
+		const errors: Error[] = [];
+		client.on('error', (err: Error) => errors.push(err));
+		client.connect();
+		sockets[0].open();
+
+		const originalParse = JSON.parse;
+		JSON.parse = () => {
+			throw 'non-error-throw';
+		};
+		try {
+			sockets[0].emit('message', 'SECRET_UNTRUSTED_FRAME_TEXT');
+		} finally {
+			JSON.parse = originalParse;
+		}
+
+		expect(errors).toHaveLength(1);
+		expect(errors[0].message).toBe('Invalid frame');
+		expect(errors[0].message).not.toContain('SECRET_UNTRUSTED_FRAME_TEXT');
+	});
 });

@@ -36,4 +36,12 @@ describe('broadcastStateUpdate', () => {
 		broadcastStateUpdate(sampleUpdate, { menu, palette: null, notch: null });
 		expect(menu.sends).toHaveLength(1);
 	});
+
+	it('skips destroyed targets', () => {
+		const menu = { ...mockTarget(), isDestroyed: () => true };
+		const palette = { ...mockTarget(), isDestroyed: () => false };
+		broadcastStateUpdate(sampleUpdate, { menu, palette, notch: null });
+		expect(menu.sends).toHaveLength(0);
+		expect(palette.sends).toHaveLength(1);
+	});
 });

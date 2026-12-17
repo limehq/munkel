@@ -120,6 +120,20 @@ describe('payload encoding', () => {
     if (decoded.kind !== 'image') throw new Error('expected image payload');
     expect(decoded.items.length).toBe(8);
   });
+
+  it('defaults missing image caption to empty string (macOS parity) and rejects non-string caption', () => {
+    const withoutCaption = {
+      kind: 'image',
+      items: [{ r2Key: 'abcdefghijklmnop', mime: 'image/avif', width: 800, height: 600, byteLen: 1000, thumb: 't' }],
+      sentAt: '2025-06-01T12:00:00.000Z',
+    };
+    const decoded = decodePayload(JSON.stringify(withoutCaption));
+    if (decoded.kind !== 'image') throw new Error('expected image payload');
+    expect(decoded.caption).toBe('');
+
+    const badCaption = { ...withoutCaption, caption: 123 };
+    expect(() => decodePayload(JSON.stringify(badCaption))).toThrow(/caption/);
+  });
 });
 
 describe('assertPayloadFits', () => {

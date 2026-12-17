@@ -48,6 +48,7 @@ describe('generateBlobKey', () => {
 	});
 });
 
+const VALID_GROUP_ID = '0123456789abcdef0123456789abcdef';
 const VALID_KEY = 'keyabcd123456789';
 
 describe('uploadBlob', () => {
@@ -76,11 +77,11 @@ describe('uploadBlob', () => {
 		});
 
 		const body = new Uint8Array([1, 2, 3, 4]);
-		const result = await uploadBlob('ws://relay/ws?group=g&member=m', 'gid1234', VALID_KEY, body, fetchImpl);
+		const result = await uploadBlob('ws://relay/ws?group=g&member=m', VALID_GROUP_ID, VALID_KEY, body, fetchImpl);
 		expect(result.ok).toBe(true);
 		expect(result.status).toBe(204);
 		expect(captured).not.toBeNull();
-		expect(captured!.url).toBe(`http://relay/blob/gid1234/${VALID_KEY}`);
+		expect(captured!.url).toBe(`http://relay/blob/${VALID_GROUP_ID}/${VALID_KEY}`);
 		expect(captured!.method).toBe('PUT');
 		expect(Array.from(captured!.body)).toEqual([1, 2, 3, 4]);
 		expect(captured!.contentType).toBe('application/octet-stream');
@@ -88,7 +89,7 @@ describe('uploadBlob', () => {
 
 	it('returns ok:false on 413 with the server message', async () => {
 		const fetchImpl = mockFetch(async () => mockResponse(413, 'Payload too large'));
-		const result = await uploadBlob('ws://relay/ws', 'gid', VALID_KEY, new Uint8Array([1]), fetchImpl);
+		const result = await uploadBlob('ws://relay/ws', VALID_GROUP_ID, VALID_KEY, new Uint8Array([1]), fetchImpl);
 		expect(result.ok).toBe(false);
 		expect(result.status).toBe(413);
 		expect(result.error).toMatch(/Payload too large/);
@@ -96,7 +97,7 @@ describe('uploadBlob', () => {
 
 	it('returns ok:false on non-2xx with the status text', async () => {
 		const fetchImpl = mockFetch(async () => mockResponse(500, 'boom'));
-		const result = await uploadBlob('ws://relay/ws', 'gid', VALID_KEY, new Uint8Array([1]), fetchImpl);
+		const result = await uploadBlob('ws://relay/ws', VALID_GROUP_ID, VALID_KEY, new Uint8Array([1]), fetchImpl);
 		expect(result.ok).toBe(false);
 		expect(result.status).toBe(500);
 		expect(result.error).toMatch(/500/);
@@ -106,14 +107,14 @@ describe('uploadBlob', () => {
 		const fetchImpl = mockFetch(async () => {
 			throw new Error('ECONNREFUSED');
 		});
-		const result = await uploadBlob('ws://relay/ws', 'gid', VALID_KEY, new Uint8Array([1]), fetchImpl);
+		const result = await uploadBlob('ws://relay/ws', VALID_GROUP_ID, VALID_KEY, new Uint8Array([1]), fetchImpl);
 		expect(result.ok).toBe(false);
 		expect(result.error).toMatch(/ECONNREFUSED/);
 	});
 
 	it('returns ok:false on empty body', async () => {
 		const fetchImpl = mockFetch(async () => mockResponse(204));
-		const result = await uploadBlob('ws://relay/ws', 'gid', VALID_KEY, new Uint8Array(0), fetchImpl);
+		const result = await uploadBlob('ws://relay/ws', VALID_GROUP_ID, VALID_KEY, new Uint8Array(0), fetchImpl);
 		expect(result.ok).toBe(false);
 		expect(result.error).toMatch(/Empty/);
 	});
@@ -121,9 +122,23 @@ describe('uploadBlob', () => {
 	it('returns ok:false when body exceeds MAX_BLOB_BYTES', async () => {
 		const fetchImpl = mockFetch(async () => mockResponse(204));
 		const big = new Uint8Array(MAX_BLOB_BYTES + 1);
-		const result = await uploadBlob('ws://relay/ws', 'gid', VALID_KEY, big, fetchImpl);
+		const result = await uploadBlob('ws://relay/ws', VALID_GROUP_ID, VALID_KEY, big, fetchImpl);
 		expect(result.ok).toBe(false);
 		expect(result.error).toMatch(/too large/);
+	});
+
+	it('rejects groupId failing GROUP_ID_REGEX without calling fetch', async () => {
+		let called = false;
+		const fetchImpl = mockFetch(async () => {
+			called = true;
+			return mockResponse(204);
+		});
+		for (const badGroupId of ['../evil', 'gid', '0123456789abcdef0123456789abcde', '0123456789abcdef0123456789abcdeg']) {
+			const result = await uploadBlob('ws://relay/ws', badGroupId, VALID_KEY, new Uint8Array([1]), fetchImpl);
+			expect(result.ok).toBe(false);
+			expect(result.error).toBe('Invalid groupId');
+		}
+		expect(called).toBe(false);
 	});
 
 	it('rejects r2Key failing BLOB_KEY_REGEX without calling fetch', async () => {
@@ -133,7 +148,7 @@ describe('uploadBlob', () => {
 			return mockResponse(204);
 		});
 		for (const badKey of ['../etc/passwd0000', 'validprefix1234?a=b', 'short', 'a'.repeat(129)]) {
-			const result = await uploadBlob('ws://relay/ws', 'gid', badKey, new Uint8Array([1]), fetchImpl);
+			const result = await uploadBlob('ws://relay/ws', VALID_GROUP_ID, badKey, new Uint8Array([1]), fetchImpl);
 			expect(result.ok).toBe(false);
 			expect(result.error).toBe('Invalid r2Key');
 		}
@@ -159,7 +174,7 @@ describe('uploadBlob', () => {
 				});
 			});
 
-			const pending = uploadBlob('ws://relay/ws', 'gid', VALID_KEY, new Uint8Array([1]), fetchImpl, 500);
+			const pending = uploadBlob('ws://relay/ws', VALID_GROUP_ID, VALID_KEY, new Uint8Array([1]), fetchImpl, 500);
 			expect(capturedSignal?.aborted).toBe(false);
 
 			timers.advance(500);
@@ -179,7 +194,7 @@ describe('uploadBlob', () => {
 			});
 			const resPre = await uploadBlob(
 				'ws://relay/ws',
-				'gid',
+				VALID_GROUP_ID,
 				VALID_KEY,
 				new Uint8Array([1]),
 				noopFetch,
@@ -195,7 +210,7 @@ describe('uploadBlob', () => {
 			);
 			const pending = uploadBlob(
 				'ws://relay/ws',
-				'gid',
+				VALID_GROUP_ID,
 				VALID_KEY,
 				new Uint8Array([1]),
 				stalledFetch,
@@ -207,7 +222,7 @@ describe('uploadBlob', () => {
 		});
 
 		it('rejects non-positive timeoutMs', async () => {
-			const res = await uploadBlob('ws://relay/ws', 'gid', VALID_KEY, new Uint8Array([1]), fetch, 0);
+			const res = await uploadBlob('ws://relay/ws', VALID_GROUP_ID, VALID_KEY, new Uint8Array([1]), fetch, 0);
 			expect(res).toEqual({ ok: false, error: 'Invalid timeoutMs' });
 		});
 	});
