@@ -8,7 +8,7 @@
 - `bun run pack:installer` produces `apps/windows/release/Munkel-Setup-<version>.exe` — **recommended for end users**. One-click NSIS installer: installs to `%LOCALAPPDATA%\Programs\@munkelwindows\` (electron-builder folder name from `@munkel/windows`), creates Start Menu + Desktop shortcuts (searchable as “Munkel” in Windows Search), and launches the app when done.
 - `bun run pack:dir` produces `apps/windows/release/win-unpacked/`, which contains the portable directory build including `Munkel.exe` (for dev/QA).
 - `bun run pack` produces the NSIS installer, zip, and portable dir in one run.
-- Fork beta builds are currently unsigned. SmartScreen may warn on first run — click **More info** → **Run anyway**.
+- Windows builds are currently unsigned. SmartScreen may warn on first run — click **More info** → **Run anyway**.
 
 For v1, the Windows Electron app is a standalone bundle. The `munkel` CLI is installed separately and communicates with the app over the named pipe. Bundling the CLI via `extraResources` is an optional future follow-up.
 
@@ -30,16 +30,16 @@ No other asset files need to be edited when the logo changes.
 
 ## Open packaging tasks
 
-- Authenticode code-signing: deferred; fork beta ships unsigned. For public release, obtain a code-signing certificate (`.pfx`), store it in GitHub secrets such as `WINDOWS_CERTIFICATE_PFX` and `WINDOWS_CERTIFICATE_PASSWORD`, and configure `win.certificateFile` / `win.certificatePassword` in `electron-builder.yml`. SmartScreen reputation still builds over time; EV certificates help but cost more. Rationale: an unsigned fork beta is acceptable; signing is a public-release concern.
+- Authenticode code-signing: deferred (`limehq/munkel#235`). For signed public releases, obtain a code-signing certificate (`.pfx`), store it in GitHub secrets such as `WINDOWS_CERTIFICATE_PFX` and `WINDOWS_CERTIFICATE_PASSWORD`, and configure `win.certificateFile` / `win.certificatePassword` in `electron-builder.yml`.
 
-[![CI](https://github.com/rodgi040/munkel/actions/workflows/ci.yml/badge.svg)](https://github.com/rodgi040/munkel/actions/workflows/ci.yml)
+[![CI](https://github.com/limehq/munkel/actions/workflows/ci.yml/badge.svg)](https://github.com/limehq/munkel/actions/workflows/ci.yml)
 
 Munkel for Windows — Electron + Vite + React + TypeScript client.
 
 ## Auto-updates
 
 The Windows app uses `electron-updater` with a GitHub Releases feed
-(`rodgi040/munkel`).
+(`limehq/munkel`).
 
 - Packaged builds automatically check for updates on launch and every 24 hours
   by default. A "Check Automatically" checkbox in the settings popover lets
@@ -49,7 +49,7 @@ The Windows app uses `electron-updater` with a GitHub Releases feed
 - The app never installs an update without user consent.
 - Dev mode (`bun run dev`) skips auto-checks to avoid updater noise.
 
-Fork beta builds are currently unsigned, so `electron-builder.yml` disables
+Windows builds are currently unsigned, so `electron-builder.yml` disables
 update signature verification (`verifyUpdateCodeSignature: false`) with a clear
 TODO to re-enable once Authenticode signing is configured.
 
@@ -93,15 +93,8 @@ Phase 1 + `v0.18.3` elaboration milestones (`M1`–`M4`) are complete for day-to
 
 GitHub login is optional. The app still works with a manual display name and
 joined circles even when no GitHub account is connected. A real
-device-flow-enabled OAuth app is a later human gate: `github-device-auth.ts` uses
-the public macOS client ID by default, and production verification can later
-override it with `MUNKEL_GITHUB_CLIENT_ID`.
-
-## Agent execution plans
-
-Sequential feature plans for coding agents live in
-[`docs/plans/README.md`](./docs/plans/README.md). Each plan maps to a
-`platform/windows/<feature>` branch off `platform/windows/v2-clean`.
+device-flow-enabled OAuth app can override the default client ID with
+`MUNKEL_GITHUB_CLIENT_ID`.
 
 ## Development
 

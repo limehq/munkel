@@ -127,7 +127,7 @@ dispatching from a branch ref is rejected the same way (only a branch named
 literally `win-v<semver>` would slip through — don't do that).
 
 Windows builds are currently unsigned (Authenticode is tracked separately);
-SmartScreen may warn on first run. Fork beta builds install per-user into
+SmartScreen may warn on first run. The NSIS installer installs per-user into
 `%LOCALAPPDATA%\Programs\` with no admin prompt.
 
 To cut a Windows release:
