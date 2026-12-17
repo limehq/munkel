@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { findDisallowedRequires } from '../require-scan.mjs';
 
-// Regression coverage for the preload self-containment gate hardening
-// (docs/bugs/windows-ui-invisible-2026-07-10.md): the gate must (a) not
+// Regression coverage for the preload self-containment gate hardening:
+// the gate must (a) not
 // false-fail on the literal text `require(...)` sitting inside a string or
 // comment, and (b) fail closed on any require() call whose specifier isn't
 // a plain string literal — Electron's sandboxed preload only survives a

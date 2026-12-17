@@ -107,7 +107,7 @@ extracting the hardcoded strings, and driving `lang` (and any future RTL
 The `munkel` CLI (`apps/cli`) prints plain English status and error text to the
 terminal; it has no localization layer. The relay (`apps/server`) has no
 user-facing strings — it speaks the wire protocol defined in
-`apps/server/src/protocol.ts` and is never read by an end user.
+`packages/shared-wire/PROTOCOL.md` and is never read by an end user.
 
 ## What localizing Munkel would take
 

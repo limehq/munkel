@@ -89,8 +89,7 @@ function startOrRestartElectron() {
 	// Node mode (`require('electron')` resolves to a path string, not the
 	// API), so `app.setName()` throws at main.ts's top level and the app dies
 	// before a window ever opens — no error dialog, just silence. Strip it
-	// defensively so a dev launch never silently no-ops. See
-	// docs/bugs/windows-ui-invisible-2026-07-10.md.
+	// defensively so a dev launch never silently no-ops.
 	const childEnv = { ...process.env, NODE_ENV: 'development' };
 	delete childEnv.ELECTRON_RUN_AS_NODE;
 	// Cloud/Linux XFCE: Electron Tray uses StatusNotifierItem over the session
@@ -158,7 +157,7 @@ async function main() {
 	// main and preload are separate single-entry Vite lib builds (see
 	// vite.main.config.ts / vite.preload.config.ts) so Rollup never code-splits
 	// a shared chunk that a sandboxed preload script cannot require() at
-	// runtime — docs/bugs/windows-ui-invisible-2026-07-10.md. Both configs use
+	// runtime. Both configs use
 	// `emptyOutDir: false` (each only ever writes its own file into dist/), so
 	// we clear dist/ once here ourselves before starting either watcher —
 	// otherwise the two watchers would never wipe stale output on a cold start.

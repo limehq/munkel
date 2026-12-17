@@ -7,7 +7,7 @@ public enum CryptoError: Error {
 }
 
 /// AES-256-GCM payload encryption per the wire protocol spec
-/// (apps/server/src/protocol.ts):
+/// (packages/shared-wire/PROTOCOL.md):
 /// `payload = base64( nonce[12] ‖ ciphertext ‖ tag[16] )`, empty AAD.
 public enum MessageCrypto {
     public static func seal(_ plaintext: Data, using key: SymmetricKey) throws -> String {

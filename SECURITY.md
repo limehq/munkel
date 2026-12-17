@@ -56,13 +56,13 @@ with anything sensitive.
   `munkel-v1` and info `message-key` (32-byte key). See
   `apps/macos/Sources/MunkelKit/GroupKey.swift`,
   `apps/macos/Sources/MunkelKit/MessageCrypto.swift`, and the canonical wire
-  spec `apps/server/src/protocol.ts`. AES-256-GCM was chosen for CryptoKit /
+  spec `packages/shared-wire/PROTOCOL.md`. AES-256-GCM was chosen for CryptoKit /
   WebCrypto interop; the Swift↔TypeScript derivation is pinned in
   `CryptoTests.swift`.
 - **The relay stores no messages.** One Durable Object per channel
   (`idFromName(groupId)`) uses the WebSocket Hibernation API and persists no
   message data — messages are routed between live connections and never
-  stored (`apps/server/src/group-room.ts`, `apps/server/src/protocol.ts`). The
+  stored (`apps/server/src/group-room.ts`, `packages/shared-wire/src/protocol.ts`). The
   one persistence surface is full-resolution image blobs, which are stored as
   opaque ciphertext in R2 (`munkel-blobs`) under a short logical TTL (~66 s)
   and swept by a per-minute cron; the relay never holds the key
@@ -116,7 +116,7 @@ with anything sensitive.
   (`to`) are relay-targeted: the server enforces delivery to one member, but
   they are encrypted under the same shared channel key, not a pairwise key.
   Pairwise keys and forward secrecy are deliberately deferred to a later
-  version (see `apps/server/src/protocol.ts` and [ROADMAP.md](ROADMAP.md)).
+  version (see `packages/shared-wire/PROTOCOL.md` and [ROADMAP.md](ROADMAP.md)).
 - **No cryptographic proof of identity from GitHub login.** "Sign in with
   GitHub" imports a display name and avatar only. It does not prove to peers
   that a member controls a given GitHub account; profiles are self-asserted,

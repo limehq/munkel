@@ -73,7 +73,7 @@ Single tests:
 
 ## Cross-cutting invariants (span multiple files — keep them in sync)
 
-- **Wire protocol**: `apps/server/src/protocol.ts` is authoritative. Swift mirrors
+- **Wire protocol**: `packages/shared-wire/PROTOCOL.md` (`packages/shared-wire/src/protocol.ts`) is authoritative. Swift mirrors
   it in `MunkelKit/WireMessage.swift`; the TS reference sender is
   `apps/server/scripts/dev-send.ts`. Change one → change all three.
 - **Crypto interop**: group/key derivation (HKDF-SHA256) and AES-256-GCM seal/open

@@ -8,8 +8,7 @@ import { findDisallowedRequires } from '../../../scripts/lib/require-scan.mjs';
 // call. Vite lib-mode builds with main.ts and preload.ts sharing one config
 // (two entries) let Rollup code-split the shared ../shared/ipc-channels
 // module into a separate chunk, and preload.cjs required it — that silently
-// broke `window.electronAPI` in every renderer, every launch. See
-// docs/bugs/windows-ui-invisible-2026-07-10.md.
+// broke `window.electronAPI` in every renderer, every launch.
 //
 // This test inspects the CURRENT dist/preload.cjs build artifact and skips
 // (does not fail) when dist/ hasn't been built yet, so it never blocks a

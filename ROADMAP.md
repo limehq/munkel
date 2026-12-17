@@ -11,7 +11,7 @@ storage. The roadmap below is grounded in the project's current state — the
 shipped work in [CHANGELOG.md](CHANGELOG.md), the security model in
 [README.md](README.md) and [SECURITY.md](SECURITY.md), and the explicitly
 deferred items recorded in the code (for example, pairwise direct-message keys
-are marked as deferred to protocol v2 in `apps/server/src/protocol.ts`).
+are marked as deferred to protocol v2 in `packages/shared-wire/PROTOCOL.md`).
 
 **This roadmap is a statement of intent, not a commitment.** Priorities,
 ordering, and scope are subject to change as we learn from real use. Dates are
@@ -60,7 +60,7 @@ and internationalization groundwork.
 
 - **Pairwise-encrypted direct messages.** Direct messages in v1 are
   relay-targeted but share the channel's message key; pairwise keys are
-  explicitly deferred to v2 in `apps/server/src/protocol.ts` and called out in
+  explicitly deferred to v2 in `packages/shared-wire/PROTOCOL.md` and called out in
   [SECURITY.md](SECURITY.md). The intent is that a direct message becomes
   readable only by its intended recipient, not by every current channel member
   who knows the code. This is a wire-protocol change and will be versioned and
