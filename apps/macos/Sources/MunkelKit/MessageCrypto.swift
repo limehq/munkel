@@ -14,9 +14,7 @@ public enum MessageCrypto {
         try seal(plaintext, using: key, nonce: AES.GCM.Nonce())
     }
 
-    /// Deterministic seal for cross-platform interop tests (Swift ↔ Windows).
-    /// Production code should use `seal(_:using:)` with a random nonce.
-    public static func seal(_ plaintext: Data, using key: SymmetricKey, nonce: AES.GCM.Nonce) throws -> String {
+    internal static func seal(_ plaintext: Data, using key: SymmetricKey, nonce: AES.GCM.Nonce) throws -> String {
         try sealRaw(plaintext, using: key, nonce: nonce).base64EncodedString()
     }
 
@@ -34,8 +32,7 @@ public enum MessageCrypto {
         try sealRaw(plaintext, using: key, nonce: AES.GCM.Nonce())
     }
 
-    /// Deterministic raw seal for cross-platform interop tests.
-    public static func sealRaw(_ plaintext: Data, using key: SymmetricKey, nonce: AES.GCM.Nonce) throws -> Data {
+    internal static func sealRaw(_ plaintext: Data, using key: SymmetricKey, nonce: AES.GCM.Nonce) throws -> Data {
         let sealedBox = try AES.GCM.seal(plaintext, using: key, nonce: nonce)
         guard let combined = sealedBox.combined else {
             throw CryptoError.sealFailed
