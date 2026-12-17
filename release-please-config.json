@@ -8,7 +8,7 @@
 		".": {
 			"package-name": "munkel",
 			"changelog-path": "CHANGELOG.md",
-			"exclude-paths": ["apps/landing", "apps/server", "graphify-out"]
+			"exclude-paths": ["apps/landing", "apps/server", "apps/windows", "graphify-out"]
 		}
 	}
 }
