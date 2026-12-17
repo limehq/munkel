@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Regression guard for the P0 "UI invisible" bug (2026-07-10):
-// docs/bugs/windows-ui-invisible-2026-07-10.md
+// Regression guard for the sandboxed preload self-containment invariant:
 //
 // Electron's sandboxed preload context cannot resolve relative
 // `require("./chunk.cjs")` calls. Vite lib-mode builds with more than one
@@ -41,8 +40,7 @@ const disallowed = findDisallowedRequires(content);
 if (disallowed.length > 0) {
 	console.error(
 		'[check-preload-selfcontained] dist/preload.cjs is NOT self-contained.\n' +
-			'Electron sandboxed preload scripts cannot resolve relative require() calls at runtime — ' +
-			'this caused the 2026-07-10 "UI invisible" P0 (docs/bugs/windows-ui-invisible-2026-07-10.md).\n' +
+			'Electron sandboxed preload scripts cannot resolve relative require() calls at runtime.\n' +
 			`Disallowed require() specifiers found: ${disallowed.join(', ')}\n` +
 			'Likely cause: vite.main.config.ts / vite.preload.config.ts merged back into one multi-entry ' +
 			'lib build, letting Rollup code-split a shared chunk. Keep them as separate single-entry builds.',

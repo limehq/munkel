@@ -28,8 +28,7 @@
 // division as a regex-start could swallow following code — including a real
 // `require` — and produce a false negative; mis-reading a regex as division
 // could re-scan `require("…")` text inside the regex as a call (false
-// positive). This is exactly the P0 the gate guards
-// (docs/bugs/windows-ui-invisible-2026-07-10.md), so correctness is worth it.
+// positive). Correctness is essential for the preload self-containment gate.
 const NON_LITERAL = Symbol('non-literal-require-specifier');
 
 const isIdentChar = (ch) => ch !== undefined && /[A-Za-z0-9_$]/.test(ch);

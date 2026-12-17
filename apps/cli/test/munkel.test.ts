@@ -29,12 +29,20 @@ afterEach(async () => {
       const pid = Number(readFileSync(pidFile, "utf8").trim())
       if (Number.isInteger(pid) && pid > 0) {
         process.kill(pid)
+        for (let i = 0; i < 40; i++) {
+          try {
+            process.kill(pid, 0)
+            await Bun.sleep(25)
+          } catch {
+            break
+          }
+        }
       }
     } catch {
     }
   }
   for (const dir of tempDirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 50 }).catch(() => {})
   }
 })
 
@@ -742,13 +750,12 @@ test.if(process.platform === "win32")(
         `import { createControlServer } from ${JSON.stringify(transportPath)}`,
         `import { writeControlPipeName } from ${JSON.stringify(controlPath)}`,
         `writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))`,
-        "let server",
-        `server = await createControlServer(${JSON.stringify(pipePath)}, async () => {`,
-        "  setImmediate(() => { void server.close().then(() => process.exit(0)) })",
+        "const keepAlive = setInterval(() => {}, 1000)",
+        `await createControlServer(${JSON.stringify(pipePath)}, async () => {`,
         "  return { ok: true, groups: [{ code: 'green-room-7', connected: true, members: ['Sam'] }] }",
         "})",
         `writeControlPipeName(${JSON.stringify(pipePath)})`,
-        "setTimeout(() => process.exit(0), 10000).unref()",
+        "void keepAlive",
       ].join("\n"),
     )
 
@@ -813,3 +820,51 @@ test.if(process.platform === "win32")(
     expect(stdout).toBe("")
   },
 )
+
+test("MUNKEL_PIPE fails without relaunching or retrying when server closes after reading request (S2)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "munkel-cli-s2-"))
+  tempDirs.push(dir)
+  const pipePath =
+    process.platform === "win32"
+      ? `\\\\.\\pipe\\munkel-cli-s2-${process.pid}-${Math.random().toString(36).slice(2)}`
+      : join(dir, "control.sock")
+
+  const requests: unknown[] = []
+  const server = net.createServer((socket) => {
+    let buf = ""
+    socket.on("data", (chunk) => {
+      buf += chunk.toString()
+      const idx = buf.indexOf("\n")
+      if (idx !== -1) {
+        requests.push(JSON.parse(buf.slice(0, idx)))
+        socket.end()
+      }
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(pipePath, resolve))
+  stopFakeApp = () => {
+    server.close()
+  }
+
+  const env = { ...process.env }
+  delete env.MUNKEL_SOCKET
+  env.MUNKEL_PIPE = pipePath
+  env.MUNKEL_LAUNCH_CMD = "exit 99"
+
+  const proc = Bun.spawn(["bun", cliPath, "dm", "sebil", "hello"], {
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+
+  expect(requests).toHaveLength(1)
+  expect(exitCode).toBe(1)
+  expect(stderr).toContain("No valid response from the app")
+  expect(stderr).not.toContain("starting the Munkel app")
+  expect(stdout).toBe("")
+})

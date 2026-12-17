@@ -19,7 +19,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
-export type ErrorCode = 'invalid-message' | 'unknown-recipient' | 'rate-limited';
+export type ErrorCode = 'invalid-message' | 'unknown-recipient';
 
 export type ServerMessage =
   | { type: 'welcome'; members: string[] }

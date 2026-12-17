@@ -212,7 +212,7 @@ line cap.
 | `group?` | `string` | Target channel code or unique prefix (optional for `dm` and `munkel image <recipient>`). |
 | `to?` | `string` | Recipient display name / `memberId` prefix, or broadcast alias (`"all"`, `"*"`). |
 | `text?` | `string` | Message text or image caption (clamped via `clampMessageText`). |
-| `imagePaths?` | `string[]` | Absolute paths to image files (up to 8; jpg/jpeg, png, webp, avif, heic, heif). The app reads, seals, and uploads them so image bytes never cross the pipe. |
+| `imagePaths?` | `string[]` | Absolute paths to image files (up to 8; jpg/jpeg, png, webp, avif). The app reads, seals, and uploads them so image bytes never cross the pipe. |
 
 ### `ControlResponse`
 

@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// Everything a group derives from its human-readable code, per the wire
-/// protocol spec (apps/server/src/protocol.ts):
+/// protocol spec (packages/shared-wire/PROTOCOL.md):
 /// the code never leaves the client; the relay only ever sees `groupId`.
 public struct GroupKey: Sendable {
     public let groupId: String

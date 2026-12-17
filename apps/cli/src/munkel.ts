@@ -5,7 +5,7 @@ import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, join, resolve as resolvePath } from "node:path"
 import { getControlPipePath, readControlPipeName, type ControlGroupInfo, type ControlRequest, type ControlResponse } from "@munkel/shared-wire/control"
-import { createControlClient, probeControlPipe, type ControlClient } from "@munkel/shared-wire/transport"
+import { createControlClient, probeControlPipe, TransportError, type ControlClient } from "@munkel/shared-wire/transport"
 import { MAX_MESSAGE_CHARS, clampMessageText } from "@munkel/shared-wire/message-limits"
 import { MAX_IMAGES_PER_MESSAGE } from "@munkel/shared-wire/wire-constants"
 
@@ -37,7 +37,9 @@ function fail(message: string, code = 1): never {
   process.exit(code)
 }
 
-const SUPPORTED_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".avif", ".heic", ".heif"]
+const SUPPORTED_IMAGE_EXTENSIONS = isWindows
+  ? [".jpg", ".jpeg", ".png", ".webp", ".avif"]
+  : [".jpg", ".jpeg", ".png", ".webp", ".avif", ".heic", ".heif"]
 
 function joinMessage(parts: string[]): string {
   const text = parts.join(" ")
@@ -211,11 +213,10 @@ async function openAndSend(req: ControlRequest): Promise<ControlResponse | null>
     try {
       return await sendOverPipe(currentPipe, req)
     } catch (err) {
-      if (err instanceof Error && err.message === "timeout") throw err
-      if (err instanceof SyntaxError || (err instanceof Error && err.cause instanceof SyntaxError)) {
-        throw err
+      if (err instanceof TransportError && err.connectFailed) {
+        return null
       }
-      return null
+      throw err
     }
   }
   const conn = await connectUnixSocket()

@@ -3,11 +3,6 @@ import { MAX_IMAGES_PER_MESSAGE } from '@munkel/shared-wire/wire-constants';
 
 export { MAX_IMAGES_PER_MESSAGE };
 
-let encodeAvifInit: (
-	data: ImageData,
-	opts: { quality: number },
-) => Promise<ArrayBuffer>;
-
 export const MAX_FULL_BYTES = 2 * 1024 * 1024;
 export const MAX_FULL_PIXELS = 2048;
 export const MAX_THUMB_BYTES = 12 * 1024;
@@ -24,23 +19,21 @@ const FULL_PIXELS_STEPS = (max: number) =>
 const THUMB_PIXELS_STEPS = (max: number) =>
 	[max, (max * 3) >> 2, max >> 1, max >> 2].filter((n) => n > 0);
 
-export function perThumbBudget(imageCount: number): number {
-	return Math.max(1_200, Math.floor(ALBUM_THUMB_BUDGET / Math.max(1, imageCount)));
+type SharpModule = typeof import('sharp');
+type SharpFn = SharpModule['default'];
+
+let sharpModule: SharpFn | null = null;
+
+async function getSharp(): Promise<SharpFn> {
+	if (!sharpModule) {
+		const mod = await import('sharp');
+		sharpModule = mod.default;
+	}
+	return sharpModule;
 }
 
-let avifReady: Promise<void> | null = null;
-async function ensureAvifReady(): Promise<void> {
-	if (!avifReady) {
-		avifReady = (async () => {
-			const encodeMod = await import('@jsquash/avif/encode');
-			encodeAvifInit = encodeMod.default;
-			await encodeMod.init();
-		})().catch((err) => {
-			avifReady = null;
-			throw err;
-		});
-	}
-	return avifReady;
+export function perThumbBudget(imageCount: number): number {
+	return Math.max(1_200, Math.floor(ALBUM_THUMB_BUDGET / Math.max(1, imageCount)));
 }
 
 export interface PreparedImage {
@@ -62,55 +55,6 @@ export interface ProbeResult {
 	mime: string;
 }
 
-export function isCanvasDecodeAvailable(): boolean {
-	return (
-		typeof createImageBitmap === 'function' &&
-		typeof OffscreenCanvas === 'function'
-	);
-}
-
-async function decodeToBitmap(source: Uint8Array): Promise<ImageBitmap | null> {
-	if (!isCanvasDecodeAvailable()) return null;
-	try {
-		const blob = new Blob([source as BlobPart]);
-		return await createImageBitmap(blob);
-	} catch {
-		return null;
-	}
-}
-
-async function drawInto(
-	bitmap: ImageBitmap,
-	maxPixels: number,
-): Promise<ImageData | null> {
-	if (!isCanvasDecodeAvailable()) return null;
-	const longest = Math.max(bitmap.width, bitmap.height);
-	const ratio = longest <= maxPixels ? 1 : maxPixels / longest;
-	const w = Math.max(1, Math.round(bitmap.width * ratio));
-	const h = Math.max(1, Math.round(bitmap.height * ratio));
-	try {
-		const canvas = new OffscreenCanvas(w, h);
-		const ctx = canvas.getContext('2d');
-		if (!ctx) return null;
-		ctx.drawImage(bitmap, 0, 0, w, h);
-		return ctx.getImageData(0, 0, w, h);
-	} catch {
-		return null;
-	}
-}
-
-async function encodeAvifOnce(
-	imageData: ImageData,
-	quality: number,
-): Promise<Uint8Array | null> {
-	try {
-		const buf = await encodeAvifInit(imageData, { quality });
-		return new Uint8Array(buf);
-	} catch {
-		return null;
-	}
-}
-
 export function isSourceSafe(source: Uint8Array): boolean {
 	if (source.byteLength > MAX_SOURCE_BYTES) return false;
 	const info = probeSource(source);
@@ -130,58 +74,63 @@ function probeSource(source: Uint8Array): ProbeResult | null {
 	}
 }
 
+async function encodeAvifWithinBudget(
+	source: Uint8Array,
+	pixelSteps: number[],
+	qualitySteps: number[],
+	maxBytes: number,
+): Promise<{ data: Uint8Array; width: number; height: number } | null> {
+	if (!isSourceSafe(source)) return null;
+	let sharpFn: SharpFn;
+	try {
+		sharpFn = await getSharp();
+	} catch {
+		return null;
+	}
+	const input = Buffer.from(source);
+	for (const pixels of pixelSteps) {
+		for (const quality of qualitySteps) {
+			try {
+				const { data, info } = await sharpFn(input, { limitInputPixels: MAX_DECODE_PIXELS })
+					.rotate()
+					.resize(pixels, pixels, { fit: 'inside', withoutEnlargement: true })
+					.avif({ quality })
+					.toBuffer({ resolveWithObject: true });
+				if (data.byteLength <= maxBytes) {
+					return {
+						data: new Uint8Array(data),
+						width: info.width,
+						height: info.height,
+					};
+				}
+			} catch {
+				return null;
+			}
+		}
+	}
+	return null;
+}
+
 export const imageCodec = {
 	async prepareFull(source: Uint8Array): Promise<PreparedImage | null> {
-		if (!isSourceSafe(source)) return null;
-		const bitmap = await decodeToBitmap(source);
-		if (!bitmap) return null;
-		try {
-			await ensureAvifReady();
-			for (const pixels of FULL_PIXELS_STEPS(MAX_FULL_PIXELS)) {
-				const imageData = await drawInto(bitmap, pixels);
-				if (!imageData) continue;
-				for (const quality of FULL_QUALITY_STEPS) {
-					const avif = await encodeAvifOnce(imageData, quality);
-					if (avif && avif.byteLength <= MAX_FULL_BYTES) {
-						return {
-							data: avif,
-							mime: 'image/avif',
-							width: imageData.width,
-							height: imageData.height,
-						};
-					}
-				}
-			}
-			return null;
-		} finally {
-			bitmap.close();
-		}
+		const encoded = await encodeAvifWithinBudget(
+			source,
+			FULL_PIXELS_STEPS(MAX_FULL_PIXELS),
+			FULL_QUALITY_STEPS,
+			MAX_FULL_BYTES,
+		);
+		if (!encoded) return null;
+		return { ...encoded, mime: 'image/avif' };
 	},
 
 	async makeThumbnail(source: Uint8Array, budgetBytes: number): Promise<PreparedThumb | null> {
-		if (!isSourceSafe(source)) return null;
-		const bitmap = await decodeToBitmap(source);
-		if (!bitmap) return null;
-		try {
-			await ensureAvifReady();
-			for (const pixels of THUMB_PIXELS_STEPS(MAX_THUMB_PIXELS)) {
-				const imageData = await drawInto(bitmap, pixels);
-				if (!imageData) continue;
-				for (const quality of THUMB_QUALITY_STEPS) {
-					const avif = await encodeAvifOnce(imageData, quality);
-					if (avif && avif.byteLength <= budgetBytes) {
-						return {
-							data: avif,
-							width: imageData.width,
-							height: imageData.height,
-						};
-					}
-				}
-			}
-			return null;
-		} finally {
-			bitmap.close();
-		}
+		if (!Number.isFinite(budgetBytes) || budgetBytes <= 0) return null;
+		return encodeAvifWithinBudget(
+			source,
+			THUMB_PIXELS_STEPS(MAX_THUMB_PIXELS),
+			THUMB_QUALITY_STEPS,
+			budgetBytes,
+		);
 	},
 
 	probe(source: Uint8Array): ProbeResult | null {
@@ -211,4 +160,3 @@ function imageTypeToMime(type: string): string {
 			return 'application/octet-stream';
 	}
 }
-

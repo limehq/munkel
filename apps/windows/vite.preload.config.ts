@@ -10,8 +10,7 @@ import path from 'node:path';
 // module shared by both (../shared/ipc-channels) into a separate chunk and
 // had preload.cjs `require()` it — that silently broke `window.electronAPI`
 // in every renderer at runtime. See
-// docs/bugs/windows-ui-invisible-2026-07-10.md for the full incident writeup
-// and scripts/check-preload-selfcontained.mjs for the regression guard.
+// scripts/check-preload-selfcontained.mjs for the regression guard.
 //
 // `inlineDynamicImports: true` is defensive: even if a future edit adds a
 // dynamic `import()` inside preload.ts (or one of its shared-code

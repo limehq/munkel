@@ -1,7 +1,8 @@
 import { describe, expect, it, afterEach, spyOn } from 'bun:test';
+import { WebSocketServer, type WebSocket } from 'ws';
 import { AppState, validateRelayUrl } from '../session-store';
 import type { IdentityStore, PersistedState } from '../identity-store';
-import { deriveGroupKeys, normalizeCircleCode, seal, sealRaw } from '../../core';
+import { decodePayload, deriveGroupKeys, normalizeCircleCode, open, seal, sealRaw } from '../../core';
 import { generateWordCode } from '../../renderer/lib/word-codes';
 import type { GroupSession } from '../group-session';
 import { FakeTimers } from '../../test-support/fake-timers';
@@ -433,5 +434,76 @@ describe('AppState M2 hardening (setRelayUrl rollback, updateIdentity rollback, 
 		appState.dispose();
 		expect(disconnected).toEqual(['dispose-one', 'dispose-two']);
 		expect(appState.getState().circles).toEqual([]);
+	});
+
+	it('propagates setPresenceStatus("dnd") and setLocalPresenceStatus("away") to open sessions on welcome and peer-joined (B2)', async () => {
+		const wss = new WebSocketServer({ port: 0 });
+		try {
+			const addr = wss.address();
+			if (!addr || typeof addr === 'string') throw new Error('expected numeric port');
+			const relayUrl = `ws://127.0.0.1:${addr.port}`;
+			const code = 'presence-b2-test-11';
+			const { messageKey } = await deriveGroupKeys(code);
+
+			const sentFrames: Array<{ type: string; payload?: string; to?: string }> = [];
+			let resolveFrameWaiter: (() => void) | null = null;
+			const waitForFrameCount = (count: number) =>
+				sentFrames.length >= count
+					? Promise.resolve()
+					: new Promise<void>((resolve) => {
+							const check = () => {
+								if (sentFrames.length >= count) resolve();
+								else resolveFrameWaiter = check;
+							};
+							resolveFrameWaiter = check;
+						});
+
+			const socketReady = new Promise<WebSocket>((resolve) => {
+				wss.once('connection', (ws) => {
+					ws.on('message', (raw) => {
+						const parsed = JSON.parse(raw.toString()) as { type: string; payload?: string; to?: string };
+						if (parsed.type === 'send') {
+							sentFrames.push(parsed);
+							resolveFrameWaiter?.();
+						}
+					});
+					resolve(ws);
+				});
+			});
+
+			const { store } = stubIdentityStore({ presenceStatus: 'online' });
+			appState = new AppState(store, noop, noop, undefined, { isDev: true });
+			await appState.joinCircle(code, relayUrl);
+			const ws = await socketReady;
+
+			ws.send(JSON.stringify({ type: 'welcome', members: [] }));
+			await waitForFrameCount(1);
+			const initialProfile = decodePayload(await open(sentFrames[0]!.payload!, messageKey));
+			expect(initialProfile).toMatchObject({ kind: 'profile', status: 'online' });
+
+			// Switch manual presence to dnd; reconnect welcome and peer-joined must send dnd
+			appState.setPresenceStatus('dnd');
+			ws.send(JSON.stringify({ type: 'welcome', members: [] }));
+			await waitForFrameCount(2);
+			const afterWelcome = decodePayload(await open(sentFrames[1]!.payload!, messageKey));
+			expect(afterWelcome).toMatchObject({ kind: 'profile', status: 'dnd' });
+
+			ws.send(JSON.stringify({ type: 'peer-joined', memberId: 'peer-2' }));
+			await waitForFrameCount(3);
+			const afterPeerJoined = decodePayload(await open(sentFrames[2]!.payload!, messageKey));
+			expect(afterPeerJoined).toMatchObject({ kind: 'profile', status: 'dnd' });
+
+			// Switch back to online, then trigger auto-away via setLocalPresenceStatus('away')
+			appState.setPresenceStatus('online');
+			appState.setLocalPresenceStatus('away');
+			ws.send(JSON.stringify({ type: 'welcome', members: [] }));
+			await waitForFrameCount(4);
+			const autoAwayProfile = decodePayload(await open(sentFrames[3]!.payload!, messageKey));
+			expect(autoAwayProfile).toMatchObject({ kind: 'profile', status: 'away' });
+		} finally {
+			appState?.dispose();
+			appState = null;
+			wss.close();
+		}
 	});
 });

@@ -1304,3 +1304,60 @@ describe('buildEchoImages (Plan 13 item 6)', () => {
 		]);
 	});
 });
+
+describe('GroupSession outgoing profile avatarURL (S4)', () => {
+	let server: WebSocketServer | null = null;
+	let session: GroupSession | null = null;
+
+	afterEach(() => {
+		session?.disconnect();
+		session = null;
+		server?.close();
+		server = null;
+	});
+
+	test('sends avatarURL and omits inline avatar bytes in outgoing profile payloads', async () => {
+		server = new WebSocketServer({ port: 0 });
+		const port = getPort(server);
+		const code = 'avatar-url-s4-test';
+		const { messageKey } = await deriveGroupKeys(code);
+
+		const socketReady = new Promise<WebSocket>((resolve) => {
+			server!.once('connection', (ws) => resolve(ws));
+		});
+
+		const avatarURL = 'https://avatars.githubusercontent.com/u/583231?v=4';
+		session = await GroupSession.create(
+			code,
+			`ws://127.0.0.1:${port}`,
+			'win-member-s4',
+			{
+				displayName: 'Sebil',
+				avatar: 'INLINE_BYTES_MUST_NOT_BE_SENT',
+				avatarURL,
+				presenceStatus: 'online',
+			},
+			{
+				onStateChange: () => {},
+				onChat: () => {},
+				onNotch: () => {},
+				getColorIndex: () => 0,
+			},
+		);
+		session.connect();
+
+		const ws = await socketReady;
+		const frames = collectFrames(ws);
+		ws.send(JSON.stringify({ type: 'welcome', members: [] }));
+		await frames.until(() => frames.length >= 1);
+
+		const frame = frames[0] as { type: string; payload: string };
+		const decoded = core.decodePayload(await open(frame.payload, messageKey));
+		expect(decoded).toEqual({
+			kind: 'profile',
+			displayName: 'Sebil',
+			avatarURL,
+			status: 'online',
+		});
+	});
+});

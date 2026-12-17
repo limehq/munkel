@@ -19,11 +19,10 @@ win:
     - dir
   icon: assets/icon.ico
   executableName: Munkel
-  # electron-updater feed.
+  # electron-updater feed (generic provider so Windows releases don't read macOS `latest`).
   publish:
-    provider: github
-    owner: limehq
-    repo: munkel
+    provider: generic
+    url: https://munkel.app/downloads/windows
   # Deliberately disabled: Windows releases ship unsigned for now (limehq/munkel#235).
   # Trust reduces to feed integrity (latest.yml checksum over HTTPS), not publisher identity.
   # Re-enable once Authenticode signing is configured.

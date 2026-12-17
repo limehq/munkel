@@ -10,16 +10,17 @@ release, fixes land on `main` and are included in the next release.
 updates; the Homebrew cask (`auto_updates true`) defers to Sparkle.
 
 **Windows.** Updates use
-[electron-updater](https://www.electron.build/auto-update) against the
-GitHub Releases feed. On each check the app fetches `latest.yml` over HTTPS
+[electron-updater](https://www.electron.build/auto-update) against a
+dedicated HTTPS feed (`https://munkel.app/downloads/windows`, separate from the
+macOS `latest` GitHub release). On each check the app fetches `latest.yml` over HTTPS
 and verifies the downloaded installer against the checksum published there.
 Release artifacts are currently **unsigned**, and publisher verification is
 **disabled** (`verifyUpdateCodeSignature: false` in
 `apps/windows/electron-builder.yml`): the updater does not confirm who built
 the installer, only that it matches the feed. **Trust boundary:** anyone who
 can alter both the release feed and the installer — for example by
-compromising the publishing repository or breaking HTTPS to GitHub Releases
-— could cause the app to install a different binary. This is a deliberate decision ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)),
+compromising the feed host or breaking HTTPS — could cause the app to install a
+different binary. This is a deliberate decision ([limehq/munkel#235](https://github.com/limehq/munkel/issues/235)),
 not an oversight; Authenticode signing is tracked separately.
 
 ## Reporting a vulnerability
@@ -55,13 +56,13 @@ with anything sensitive.
   `munkel-v1` and info `message-key` (32-byte key). See
   `apps/macos/Sources/MunkelKit/GroupKey.swift`,
   `apps/macos/Sources/MunkelKit/MessageCrypto.swift`, and the canonical wire
-  spec `apps/server/src/protocol.ts`. AES-256-GCM was chosen for CryptoKit /
+  spec `packages/shared-wire/PROTOCOL.md`. AES-256-GCM was chosen for CryptoKit /
   WebCrypto interop; the Swift↔TypeScript derivation is pinned in
   `CryptoTests.swift`.
 - **The relay stores no messages.** One Durable Object per channel
   (`idFromName(groupId)`) uses the WebSocket Hibernation API and persists no
   message data — messages are routed between live connections and never
-  stored (`apps/server/src/group-room.ts`, `apps/server/src/protocol.ts`). The
+  stored (`apps/server/src/group-room.ts`, `packages/shared-wire/src/protocol.ts`). The
   one persistence surface is full-resolution image blobs, which are stored as
   opaque ciphertext in R2 (`munkel-blobs`) under a short logical TTL (~66 s)
   and swept by a per-minute cron; the relay never holds the key
@@ -115,7 +116,7 @@ with anything sensitive.
   (`to`) are relay-targeted: the server enforces delivery to one member, but
   they are encrypted under the same shared channel key, not a pairwise key.
   Pairwise keys and forward secrecy are deliberately deferred to a later
-  version (see `apps/server/src/protocol.ts` and [ROADMAP.md](ROADMAP.md)).
+  version (see `packages/shared-wire/PROTOCOL.md` and [ROADMAP.md](ROADMAP.md)).
 - **No cryptographic proof of identity from GitHub login.** "Sign in with
   GitHub" imports a display name and avatar only. It does not prove to peers
   that a member controls a given GitHub account; profiles are self-asserted,

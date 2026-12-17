@@ -12,8 +12,7 @@ import { tmpdir } from 'node:os';
 import { deriveGroupKeys, seal, sealRaw, open as openPayload, openRaw } from '@munkel/shared-wire/crypto';
 import { encodeProfile, encodeImage, decodePayload } from '@munkel/shared-wire/payload';
 
-const MAX_IMAGES = 8; // mirrors AppPayload.maxImagesPerMessage
-// Mirrors AppPayload.albumThumbBudget / perThumbBudget (TS can't import Swift).
+const MAX_IMAGES = 8;
 const ALBUM_THUMB_BUDGET = 16_384;
 const TINY_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMCAQDcdwk0AAAAAElFTkSuQmCC';

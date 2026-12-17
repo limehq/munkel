@@ -56,6 +56,7 @@ export class GitHubLoginService {
 		this.appState.updateIdentity({
 			displayName: current.displayName,
 			avatar: undefined,
+			avatarURL: undefined,
 			githubLogin: undefined,
 		});
 		this.appState.flushProfileBroadcast();
@@ -74,7 +75,7 @@ export class GitHubLoginService {
 			const grant = await auth.requestDeviceCode();
 			this.ensureCurrentGeneration(generation);
 
-			clipboard.writeText(grant.userCode);
+			void clipboard.writeText(grant.userCode).catch(() => undefined);
 			if (!isAllowedGitHubVerificationUrl(grant.verificationURI)) {
 				throw new GitHubAuthErrorResponse('malformed');
 			}
@@ -102,6 +103,7 @@ export class GitHubLoginService {
 			this.appState.updateIdentity({
 				displayName: firstName(user.name, user.login),
 				avatar: avatarBase64,
+				avatarURL: user.avatarUrl,
 				githubLogin: user.login,
 			});
 			this.appState.flushProfileBroadcast();
