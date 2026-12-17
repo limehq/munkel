@@ -14,11 +14,6 @@ import { fileTooLargeReason, type SkippedImage } from '../shared/send-result';
 const WINDOWS_DRIVE_ABS_RE = /^[A-Za-z]:[\\/]/;
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 
-/**
- * Rejects non-strings, empty strings, control characters, UNC paths (`\\server\share`,
- * `//server/share`), Windows device paths (`\\.\...`, `\\?\...`), and relative paths so
- * Windows never initiates outbound SMB/NTLM connections or resolves unexpected paths.
- */
 export function isSafeLocalImagePath(filePath: unknown): filePath is string {
 	if (typeof filePath !== 'string' || filePath.length === 0) return false;
 	if (CONTROL_CHAR_RE.test(filePath)) return false;

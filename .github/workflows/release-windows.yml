@@ -44,6 +44,11 @@ jobs:
           fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          IS_PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+          echo "IS_PRERELEASE=$IS_PRERELEASE" >> "$GITHUB_ENV"
 
       - name: Cache Electron binary
         uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4
@@ -87,3 +92,27 @@ jobs:
             apps/windows/release/latest.yml
             apps/windows/release/*.blockmap
             apps/windows/release/*.sha256
+
+      - name: Upload Windows installer to windows-latest release
+        if: env.IS_PRERELEASE != 'true'
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        with:
+          tag_name: windows-latest
+          name: Windows Latest
+          make_latest: false
+          files: |
+            apps/windows/release/Munkel-Setup-*.exe
+            apps/windows/release/*.blockmap
+            apps/windows/release/Munkel-Setup-*.exe.sha256
+            apps/windows/release/*.blockmap.sha256
+
+      - name: Upload Windows latest.yml to windows-latest release
+        if: env.IS_PRERELEASE != 'true'
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        with:
+          tag_name: windows-latest
+          name: Windows Latest
+          make_latest: false
+          files: |
+            apps/windows/release/latest.yml
+            apps/windows/release/latest.yml.sha256

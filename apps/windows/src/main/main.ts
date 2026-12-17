@@ -343,7 +343,6 @@ app.whenReady().then(async () => {
 						}
 					}
 				} catch {
-					// Fall through to empty NativeImage if clipboard read fails.
 				}
 				return nativeImage.createEmpty();
 			},

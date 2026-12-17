@@ -11,7 +11,7 @@ updates; the Homebrew cask (`auto_updates true`) defers to Sparkle.
 
 **Windows.** Updates use
 [electron-updater](https://www.electron.build/auto-update) against a
-dedicated HTTPS feed (`https://munkel.app/downloads/windows`, separate from the
+dedicated HTTPS feed (`https://github.com/limehq/munkel/releases/download/windows-latest`, separate from the
 macOS `latest` GitHub release). On each check the app fetches `latest.yml` over HTTPS
 and verifies the downloaded installer against the checksum published there.
 Release artifacts are currently **unsigned**, and publisher verification is
