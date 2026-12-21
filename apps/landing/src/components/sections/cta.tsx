@@ -5,6 +5,7 @@ import { usePostHog } from '@posthog/react'
 import { DownloadButton } from '@/components/download-button'
 import { GithubButton } from '@/components/github-button'
 import { BREW_CMD } from '@/lib/constants'
+import { platformDownloadInfo, useDetectedPlatform } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
 function BrewCmd() {
@@ -37,6 +38,8 @@ function BrewCmd() {
 }
 
 export function Cta() {
+  const platform = useDetectedPlatform()
+  const { otherLabel, otherHref } = platformDownloadInfo(platform)
   return (
     <section className="text-center">
       <div className="mx-auto max-w-[1400px] px-8">
@@ -59,7 +62,15 @@ export function Cta() {
           <GithubButton location="footer" />
         </div>
         <BrewCmd />
-        <div className="mt-5 text-[length:var(--text-xs)] text-muted-foreground">Signed &amp; notarized · no app telemetry · macOS 14+</div>
+        <div className="mt-5 text-[length:var(--text-xs)] text-muted-foreground">
+          macOS 14+ (signed &amp; notarized) · Windows 10+ · no app telemetry ·{' '}
+          <a
+            href={otherHref}
+            className="text-foreground underline underline-offset-[3px] decoration-[var(--border)] hover:decoration-[var(--foreground)]"
+          >
+            Download for {otherLabel}
+          </a>
+        </div>
       </div>
     </section>
   )
