@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/limehq/munkel/compare/v0.18.3...v0.19.0) (2026-12-17)
+
+
+### Features
+
+* **windows:** add Windows desktop client (@munkel/windows) and shared wire package ([#80](https://github.com/limehq/munkel/issues/80)) ([7dd1b18](https://github.com/limehq/munkel/commit/7dd1b1817039badc59711a442cbeaaa0be3b1a17))
+
 ## [0.18.3](https://github.com/limehq/munkel/compare/v0.18.2...v0.18.3) (2026-11-09)
 
 
