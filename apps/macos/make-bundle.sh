@@ -70,6 +70,25 @@ fi
 rm -rf "$BUNDLE"
 /usr/bin/ditto ".build/bundler/apps/Munkel/Munkel.app" "$BUNDLE"
 
+# Workaround for SwiftPM's newer build layout (seen with Xcode 27): resource
+# bundles already come out as Contents/Info.plist + Contents/Resources, and the
+# pinned Swift Bundler wraps that again. The app's own bundle ends up unpacked in
+# Resources/Contents, so Bundle.module traps at launch. Put the originals back.
+RESOURCES="$BUNDLE/Contents/Resources"
+if [[ -d "$RESOURCES/Contents" ]]; then
+  products="$(swift build --scratch-path .build --configuration "$CONFIG" "${arch_flags[@]}" --show-bin-path)"
+  rm -rf "$RESOURCES/Contents"
+  for resource_bundle in "$products"/*.bundle; do
+    target="$RESOURCES/${resource_bundle:t}"
+    rm -rf "$target"
+    /usr/bin/ditto "$resource_bundle" "$target"
+  done
+fi
+if [[ ! -d "$RESOURCES/Munkel_munkel.bundle" ]]; then
+  echo "error: Munkel_munkel.bundle is missing from $BUNDLE, the app would crash at launch" >&2
+  exit 1
+fi
+
 # Re-stamp the debug bundle with its own identity. Done before signing so the
 # ad-hoc signature seals the renamed executable and rewritten Info.plist.
 # Mirrored at runtime: MunkelKit/ControlProtocol.swift (socket) and apps/cli
