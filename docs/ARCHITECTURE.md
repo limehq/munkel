@@ -409,9 +409,9 @@ AVIF thumbnail plus an `r2Key` pointer per image (see
 [`GroupSession.sendImages`](../apps/macos/Sources/MunkelApp/GroupSession.swift)
 and [`blob.ts`](../apps/server/src/blob.ts)).
 
-On macOS the sender also surfaces its own message locally: `AppModel.send` shows it in
-the sender's own notch, with the lock for a direct message (`to` set), so you
-see what you sent. The relay still never echoes (point 4), this is a purely
+On macOS the sender also surfaces its own message locally: once a send from the
+app or the CLI succeeds, `AppModel.deliver` shows it in the sender's own notch,
+with the lock for a direct message (`to` set), so you see what you sent. The relay still never echoes (point 4), this is a purely
 local render. On Windows GUI sends (Menu/Palette) likewise surface locally by
 default (`showOwnNotchMessages: true`), while CLI and inline notch replies append
 silently to history; see [Own messages](#own-messages).
