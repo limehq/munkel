@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.1](https://github.com/limehq/munkel/compare/v0.19.0...v0.19.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **macos:** keep resource bundles in dev builds ([#255](https://github.com/limehq/munkel/issues/255)) ([cd2f298](https://github.com/limehq/munkel/commit/cd2f2983c3ebcd54c716659f76e2cf66733b64df))
+* **macos:** show CLI sends in your own notch ([#253](https://github.com/limehq/munkel/issues/253)) ([e66243c](https://github.com/limehq/munkel/commit/e66243cb196af9d6f2ccef3f3c54b105e8b79d34))
+
 ## [0.19.0](https://github.com/limehq/munkel/compare/v0.18.3...v0.19.0) (2026-12-17)
 
 
