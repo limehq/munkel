@@ -9,27 +9,18 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as PrivacyRouteImport } from './routes/privacy'
-import { Route as ImprintRouteImport } from './routes/imprint'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as AppcastDotxmlRouteImport } from './routes/appcast[.]xml'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as RelayHk2pSplatRouteImport } from './routes/relay-Hk2p.$'
+import { Route as AppcastDotxmlRouteImport } from './routes/appcast[.]xml'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as ImprintRouteImport } from './routes/imprint'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as DownloadLatestRouteImport } from './routes/download.latest'
+import { Route as DownloadWindowsRouteImport } from './routes/download.windows'
+import { Route as RelayHk2pSplatRouteImport } from './routes/relay-Hk2p.$'
 
-const PrivacyRoute = PrivacyRouteImport.update({
-  id: '/privacy',
-  path: '/privacy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ImprintRoute = ImprintRouteImport.update({
-  id: '/imprint',
-  path: '/imprint',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppcastDotxmlRoute = AppcastDotxmlRouteImport.update({
@@ -37,19 +28,34 @@ const AppcastDotxmlRoute = AppcastDotxmlRouteImport.update({
   path: '/appcast.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RelayHk2pSplatRoute = RelayHk2pSplatRouteImport.update({
-  id: '/relay-Hk2p/$',
-  path: '/relay-Hk2p/$',
+const ImprintRoute = ImprintRouteImport.update({
+  id: '/imprint',
+  path: '/imprint',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DownloadLatestRoute = DownloadLatestRouteImport.update({
   id: '/download/latest',
   path: '/download/latest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadWindowsRoute = DownloadWindowsRouteImport.update({
+  id: '/download/windows',
+  path: '/download/windows',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RelayHk2pSplatRoute = RelayHk2pSplatRouteImport.update({
+  id: '/relay-Hk2p/$',
+  path: '/relay-Hk2p/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/imprint': typeof ImprintRoute
   '/privacy': typeof PrivacyRoute
   '/download/latest': typeof DownloadLatestRoute
+  '/download/windows': typeof DownloadWindowsRoute
   '/relay-Hk2p/$': typeof RelayHk2pSplatRoute
 }
 export interface FileRoutesByTo {
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/imprint': typeof ImprintRoute
   '/privacy': typeof PrivacyRoute
   '/download/latest': typeof DownloadLatestRoute
+  '/download/windows': typeof DownloadWindowsRoute
   '/relay-Hk2p/$': typeof RelayHk2pSplatRoute
 }
 export interface FileRoutesById {
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/imprint': typeof ImprintRoute
   '/privacy': typeof PrivacyRoute
   '/download/latest': typeof DownloadLatestRoute
+  '/download/windows': typeof DownloadWindowsRoute
   '/relay-Hk2p/$': typeof RelayHk2pSplatRoute
 }
 export interface FileRouteTypes {
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/imprint'
     | '/privacy'
     | '/download/latest'
+    | '/download/windows'
     | '/relay-Hk2p/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/imprint'
     | '/privacy'
     | '/download/latest'
+    | '/download/windows'
     | '/relay-Hk2p/$'
   id:
     | '__root__'
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/imprint'
     | '/privacy'
     | '/download/latest'
+    | '/download/windows'
     | '/relay-Hk2p/$'
   fileRoutesById: FileRoutesById
 }
@@ -118,30 +130,17 @@ export interface RootRouteChildren {
   ImprintRoute: typeof ImprintRoute
   PrivacyRoute: typeof PrivacyRoute
   DownloadLatestRoute: typeof DownloadLatestRoute
+  DownloadWindowsRoute: typeof DownloadWindowsRoute
   RelayHk2pSplatRoute: typeof RelayHk2pSplatRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/privacy': {
-      id: '/privacy'
-      path: '/privacy'
-      fullPath: '/privacy'
-      preLoaderRoute: typeof PrivacyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/imprint': {
-      id: '/imprint'
-      path: '/imprint'
-      fullPath: '/imprint'
-      preLoaderRoute: typeof ImprintRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/appcast.xml': {
@@ -151,18 +150,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppcastDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/relay-Hk2p/$': {
-      id: '/relay-Hk2p/$'
-      path: '/relay-Hk2p/$'
-      fullPath: '/relay-Hk2p/$'
-      preLoaderRoute: typeof RelayHk2pSplatRouteImport
+    '/imprint': {
+      id: '/imprint'
+      path: '/imprint'
+      fullPath: '/imprint'
+      preLoaderRoute: typeof ImprintRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/download/latest': {
@@ -170,6 +176,20 @@ declare module '@tanstack/react-router' {
       path: '/download/latest'
       fullPath: '/download/latest'
       preLoaderRoute: typeof DownloadLatestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/download/windows': {
+      id: '/download/windows'
+      path: '/download/windows'
+      fullPath: '/download/windows'
+      preLoaderRoute: typeof DownloadWindowsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/relay-Hk2p/$': {
+      id: '/relay-Hk2p/$'
+      path: '/relay-Hk2p/$'
+      fullPath: '/relay-Hk2p/$'
+      preLoaderRoute: typeof RelayHk2pSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   ImprintRoute: ImprintRoute,
   PrivacyRoute: PrivacyRoute,
   DownloadLatestRoute: DownloadLatestRoute,
+  DownloadWindowsRoute: DownloadWindowsRoute,
   RelayHk2pSplatRoute: RelayHk2pSplatRoute,
 }
 export const routeTree = rootRouteImport

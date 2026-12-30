@@ -44,7 +44,7 @@ export function Features() {
             <h3 className="text-[length:var(--text-base)] font-semibold">Only your people can read it</h3>
             <p className="mt-2 text-[length:var(--text-sm)] text-muted-foreground leading-relaxed text-pretty max-w-[46ch]">
               Your munkels are for the channel and no one else — not even us. They're sealed on your
-              Mac with the channel name as the key; our relay only ever sees envelopes it can't open.
+              device with the channel name as the key; our relay only ever sees envelopes it can't open.
             </p>
             <div className="mt-auto pt-5 flex items-center gap-2 flex-wrap font-mono text-[length:var(--text-xs)]" aria-hidden>
               <span className="py-[0.3rem] px-[0.55rem] border border-border rounded-[var(--radius-sm)] bg-[var(--surface)] text-muted-foreground">a9f2·c41</span>

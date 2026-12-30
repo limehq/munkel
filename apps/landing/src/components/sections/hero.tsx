@@ -7,6 +7,7 @@ import { DownloadButton } from '@/components/download-button'
 import { GithubButton } from '@/components/github-button'
 import { MenuBarBattery, MenuBarWifi } from '@/components/icons'
 import { easeInOutQuad } from '@/lib/motion'
+import { platformDownloadInfo, useDetectedPlatform } from '@/lib/platform'
 import { cn, sleep } from '@/lib/utils'
 
 type Msg = {
@@ -74,6 +75,8 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 }
 
 export function Hero() {
+  const platform = useDetectedPlatform()
+  const { otherLabel, otherHref } = platformDownloadInfo(platform)
   const prefersReduced = useReducedMotion()
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
@@ -272,7 +275,15 @@ export function Hero() {
               <DownloadButton location="hero" />
               <GithubButton location="hero" />
             </div>
-            <div className="mt-5 text-[length:var(--text-xs)] text-muted-foreground">Free and open source · macOS 14+</div>
+            <div className="mt-5 text-[length:var(--text-xs)] text-muted-foreground">
+              Free and open source · macOS 14+ &amp; Windows 10+ ·{' '}
+              <a
+                href={otherHref}
+                className="text-foreground underline underline-offset-[3px] decoration-[var(--border)] hover:decoration-[var(--foreground)]"
+              >
+                Download for {otherLabel}
+              </a>
+            </div>
           </motion.div>
           <motion.div
             className="relative z-[3] mt-[5vh] mx-auto h-[clamp(200px,40vw,390px)] overflow-hidden max-[900px]:mt-12 after:content-[''] after:absolute after:inset-0 after:pointer-events-none after:[background:radial-gradient(46%_60%_at_0%_100%,var(--background)_32%,transparent_80%),radial-gradient(46%_60%_at_100%_100%,var(--background)_32%,transparent_80%),linear-gradient(to_bottom,transparent_74%,var(--background)_100%)]"

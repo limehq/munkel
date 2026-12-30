@@ -12,14 +12,14 @@ import geistMonoLatinWoff2 from '@fontsource-variable/geist-mono/files/geist-mon
 const SITE_URL = 'https://munkel.app'
 const TITLE = 'Munkel · Notch messages, ready for the Dynamic Island MacBook'
 const DESCRIPTION =
-  "Munkel slides tiny encrypted messages out of the MacBook notch today. Rumor has it the MacBook Ultra swaps it for a Dynamic Island. We'll be there on day one."
-const OG_IMAGE = `${SITE_URL}/og.png?v=2`
+  "Munkel slides tiny encrypted messages out of the MacBook notch — and a clean top overlay on Windows. Rumor has it the MacBook Ultra swaps it for a Dynamic Island. We'll be there on day one."
+const OG_IMAGE = `${SITE_URL}/og.png?v=3`
 
 const APP_LD = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'Munkel',
-  operatingSystem: 'macOS',
+  operatingSystem: 'macOS, Windows',
   applicationCategory: 'CommunicationApplication',
   description: DESCRIPTION,
   url: SITE_URL,

@@ -1,6 +1,8 @@
 export const GITHUB_URL = 'https://github.com/limehq/munkel'
 export const RELEASES_URL = `${GITHUB_URL}/releases/latest`
 export const DOWNLOAD_URL = '/download/latest'
+export const WINDOWS_DOWNLOAD_URL = '/download/windows'
+export const WINDOWS_RELEASES_URL = `${GITHUB_URL}/releases`
 export const PROTOCOL_URL = `${GITHUB_URL}/blob/main/packages/shared-wire/PROTOCOL.md`
 export const CLI_URL = `${GITHUB_URL}/tree/main/apps/cli`
 export const LICENSE_URL = `${GITHUB_URL}/blob/main/LICENSE`

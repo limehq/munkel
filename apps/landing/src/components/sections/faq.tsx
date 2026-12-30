@@ -25,11 +25,15 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'Will my Mac warn me when I install it?',
-    a: "It won't. Every release is signed and notarized by Apple, so Gatekeeper opens it cleanly. It's a small native Swift menu-bar app, not Electron, so it stays light.",
+    a: "It won't. Every macOS release is signed and notarized by Apple, so Gatekeeper opens it cleanly. The Mac app is a small native Swift menu-bar app, not Electron, so it stays light.",
+  },
+  {
+    q: 'Will Windows SmartScreen warn me when I install it?',
+    a: 'Yes, on first run. Windows builds are currently unsigned while code signing is being set up — click "More info" and then "Run anyway". Every release is built in public CI from this repository with published SHA-256 checksums.',
   },
   {
     q: 'Will friends on older or non-notch Macs miss out?',
-    a: 'Not at all. One universal binary covers Apple Silicon and Intel, and without a notch your munkels fall back to a tidy floating panel. Windows is coming soon.',
+    a: 'Not at all. One universal binary covers Apple Silicon and Intel, and without a notch — or on Windows 10/11 — your munkels appear in a tidy floating overlay at the top of your screen.',
   },
   {
     q: 'Does Munkel work with the MacBook Ultra Dynamic Island?',
